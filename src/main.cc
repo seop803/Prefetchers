@@ -14,8 +14,14 @@
  * limitations under the License.
  */
 
+/*
+ * Modified by seop803 (2026): added --baseline-demand-miss option and an
+ * end-of-run accuracy/coverage summary block. See NOTICE.md for details.
+ */
+
 #include <algorithm>
 #include <fstream>
+#include <map>
 #include <numeric>
 #include <string>
 #include <vector>
@@ -63,6 +69,7 @@ int main(int argc, char** argv) // NOLINT(bugprone-exception-escape)
   long long simulation_instructions = std::numeric_limits<long long>::max();
   std::string json_file_name;
   std::vector<std::string> trace_names;
+  std::vector<std::string> baseline_miss_args;
 
   auto set_heartbeat_callback = [&](auto) {
     for (O3_CPU& cpu : gen_environment.cpu_view()) {
@@ -82,6 +89,10 @@ int main(int argc, char** argv) // NOLINT(bugprone-exception-escape)
 
   auto* json_option =
       app.add_option("--json", json_file_name, "The name of the file to receive JSON output. If no name is specified, stdout will be used")->expected(0, 1);
+
+  app.add_option("--baseline-demand-miss", baseline_miss_args,
+                 "Baseline demand miss count (no-prefetch run) for coverage calculation. "
+                 "Format: CACHE_NAME:COUNT (e.g., L2C:12345). Repeatable for multiple caches.");
 
   app.add_option("traces", trace_names, "The paths to the traces")->required()->expected(NUM_CPUS)->check(CLI::ExistingFile);
 
@@ -122,6 +133,15 @@ int main(int argc, char** argv) // NOLINT(bugprone-exception-escape)
 
   auto phase_stats = champsim::main(gen_environment, phases, traces);
 
+  // Parse --baseline-demand-miss arguments (format: CACHE_NAME:VALUE)
+  std::map<std::string, uint64_t> baseline_miss_map;
+  for (const auto& arg : baseline_miss_args) {
+    auto sep = arg.find(':');
+    if (sep != std::string::npos) {
+      baseline_miss_map[arg.substr(0, sep)] = std::stoull(arg.substr(sep + 1));
+    }
+  }
+
   fmt::print("\nChampSim completed all CPUs\n\n");
 
   champsim::plain_printer{std::cout}.print(phase_stats);
@@ -133,6 +153,56 @@ int main(int argc, char** argv) // NOLINT(bugprone-exception-escape)
   for (CACHE& cache : gen_environment.cache_view()) {
     cache.impl_replacement_final_stats();
   }
+
+  // ----- Prefetcher Evaluation Metrics -----
+  // Find Simulation phase (non-warmup) ROI stats
+  auto sim_phase_it = std::find_if(phase_stats.begin(), phase_stats.end(),
+                                   [](const champsim::phase_stats& p) { return p.name == "Simulation"; });
+  if (sim_phase_it != phase_stats.end()) {
+    fmt::print("\n=== Prefetcher Evaluation Metrics ===\n");
+    fmt::print("  Accuracy = pf_useful / pf_issued\n");
+    fmt::print("  Coverage = (baseline_demand_miss - current_demand_miss) / baseline_demand_miss\n");
+    fmt::print("  (counting: pf_useful @ cache.cc:try_hit/handle_miss, pf_issued @ cache.cc:prefetch_line,\n");
+    fmt::print("             demand_miss(LOAD+RFO) @ cache.cc:handle_miss)\n\n");
+
+    for (const auto& cache_stat : sim_phase_it->roi_cache_stats) {
+      // Aggregate LOAD + RFO misses across all CPUs (current_demand_miss)
+      long current_demand_miss = 0;
+      for (std::size_t cpu = 0; cpu < NUM_CPUS; ++cpu) {
+        current_demand_miss += cache_stat.misses.value_or(std::pair{access_type::LOAD, cpu}, long{});
+        current_demand_miss += cache_stat.misses.value_or(std::pair{access_type::RFO,  cpu}, long{});
+      }
+
+      // Accuracy
+      std::string accuracy_str;
+      if (cache_stat.pf_issued > 0) {
+        accuracy_str = fmt::format("{:.4f}", static_cast<double>(cache_stat.pf_useful) / static_cast<double>(cache_stat.pf_issued));
+      } else {
+        accuracy_str = "-";
+      }
+      fmt::print("{} ACCURACY: {} (pf_useful={} / pf_issued={})\n",
+                 cache_stat.name, accuracy_str, cache_stat.pf_useful, cache_stat.pf_issued);
+
+      // Coverage
+      auto baseline_it = baseline_miss_map.find(cache_stat.name);
+      if (baseline_it != baseline_miss_map.end()) {
+        uint64_t baseline = baseline_it->second;
+        std::string coverage_str;
+        if (baseline > 0) {
+          coverage_str = fmt::format("{:.4f}", static_cast<double>(static_cast<long>(baseline) - current_demand_miss) / static_cast<double>(baseline));
+        } else {
+          coverage_str = "-";
+        }
+        fmt::print("{} COVERAGE: {} (baseline_demand_miss={} current_demand_miss={})\n",
+                   cache_stat.name, coverage_str, baseline, current_demand_miss);
+      } else {
+        fmt::print("{} COVERAGE: - (no baseline provided; run without prefetcher and pass --baseline-demand-miss {}:{})\n",
+                   cache_stat.name, cache_stat.name, current_demand_miss);
+      }
+      fmt::print("\n");
+    }
+  }
+  // ------------------------------------------
 
   if (json_option->count() > 0) {
     if (json_file_name.empty()) {

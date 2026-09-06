@@ -1,3 +1,4 @@
+// Modified by seop803 (2026): added pf_late field. See NOTICE.md.
 #ifndef CACHE_STATS_H
 #define CACHE_STATS_H
 
@@ -17,6 +18,7 @@ struct cache_stats {
   uint64_t pf_useful = 0;
   uint64_t pf_useless = 0;
   uint64_t pf_fill = 0;
+  uint64_t pf_late = 0; // useful prefetches that arrived after demand (late)
 
   champsim::stats::event_counter<std::pair<access_type, std::remove_cv_t<decltype(NUM_CPUS)>>> hits = {};
   champsim::stats::event_counter<std::pair<access_type, std::remove_cv_t<decltype(NUM_CPUS)>>> misses = {};

@@ -14,6 +14,11 @@
  * limitations under the License.
  */
 
+/*
+ * Modified by seop803 (2026): added pf_late tracking in handle_miss() to
+ * support prefetch timeliness measurement. See NOTICE.md for details.
+ */
+
 #include "cache.h"
 
 #include <algorithm>
@@ -338,9 +343,10 @@ bool CACHE::handle_miss(const tag_lookup_type& handle_pkt)
   if (mshr_entry != MSHR.end()) // miss already inflight
   {
     if (mshr_entry->type == access_type::PREFETCH && handle_pkt.type != access_type::PREFETCH) {
-      // Mark the prefetch as useful
+      // Mark the prefetch as useful (late: demand arrived while prefetch was in-flight)
       if (mshr_entry->prefetch_from_this) {
         ++sim_stats.pf_useful;
+        ++sim_stats.pf_late;
       }
     }
 
@@ -877,6 +883,7 @@ void CACHE::end_phase(unsigned finished_cpu)
   roi_stats.pf_useful = sim_stats.pf_useful;
   roi_stats.pf_useless = sim_stats.pf_useless;
   roi_stats.pf_fill = sim_stats.pf_fill;
+  roi_stats.pf_late = sim_stats.pf_late;
 
   for (auto* ul : upper_levels) {
     ul->roi_stats.RQ_ACCESS = ul->sim_stats.RQ_ACCESS;

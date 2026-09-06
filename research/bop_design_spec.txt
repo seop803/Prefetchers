@@ -1,0 +1,24 @@
+ChampSim 환경에서
+동작하는 BOP L2 prefetcher를 C++로 구현해줘.
+
+파일 구조:
+  - bop.cc  
+  - bop.h(여기에 RR table이랑 score board 정의?)
+
+구현 시 지켜야 할 사항:
+  1. RR table은 direct-mapped, 256 entry, 12-bit partial tag
+  2. Score board는 52개 offset, 5-bit score
+  3. Demand access마다 round-robin으로 offset 하나씩 테스트
+  4. RR table write는 prefetch 완료(cache_fill) 시점에만 수행
+  5. Learning phase는 SCOREMAX 또는 ROUNDMAX 조건으로 종료
+  6. 페이지 경계를 넘는 prefetch는 발행하지 않음
+  7. BADSCORE 이하면 prefetch OFF, learning은 계속 진행
+
+내가 결정한 파라미터:
+  SCOREMAX = 31
+  ROUNDMAX = 100
+  BADSCORE = 1
+  RR entry = 256
+  페이지 크기 = 4KB
+  초기 D = 논문의 값
+  동점 처리 = 낮은 offset 우선

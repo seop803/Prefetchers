@@ -1,0 +1,122 @@
+=== Simulation ===
+CPU 0 runs /home/ankoon/champsim_traces/462.libquantum-1343B.champsimtrace.xz
+
+Region of Interest Statistics
+
+CPU 0 cumulative IPC: 0.7731 instructions: 200000004 cycles: 258684466
+CPU 0 Branch Prediction Accuracy: 96.66% MPKI: 5.977 Average ROB Occupancy at Mispredict: 38.57
+Branch type MPKI
+BRANCH_DIRECT_JUMP: 1e-05
+BRANCH_INDIRECT: 1e-05
+BRANCH_CONDITIONAL: 5.977
+BRANCH_DIRECT_CALL: 5.5e-05
+BRANCH_INDIRECT_CALL: 0
+BRANCH_RETURN: 4.5e-05
+
+cpu0->cpu0_STLB TOTAL        ACCESS:      76615 HIT:          0 MISS:      76615 MSHR_MERGE:          0
+cpu0->cpu0_STLB LOAD         ACCESS:      76615 HIT:          0 MISS:      76615 MSHR_MERGE:          0
+cpu0->cpu0_STLB RFO          ACCESS:          0 HIT:          0 MISS:          0 MSHR_MERGE:          0
+cpu0->cpu0_STLB PREFETCH     ACCESS:          0 HIT:          0 MISS:          0 MSHR_MERGE:          0
+cpu0->cpu0_STLB WRITE        ACCESS:          0 HIT:          0 MISS:          0 MSHR_MERGE:          0
+cpu0->cpu0_STLB TRANSLATION  ACCESS:          0 HIT:          0 MISS:          0 MSHR_MERGE:          0
+cpu0->cpu0_STLB PREFETCH REQUESTED:          0 ISSUED:          0 USEFUL:          0 USELESS:          0
+cpu0->cpu0_STLB PREFETCH ACCURACY: - (pf_useful=0 / pf_issued=0)
+cpu0->cpu0_STLB DEMAND MISS (LOAD+RFO):      76615
+cpu0->cpu0_STLB AVERAGE MISS LATENCY: 426.3 cycles
+cpu0->cpu0_L2C TOTAL        ACCESS:   13605097 HIT:    5081195 MISS:    8523902 MSHR_MERGE:    1081086
+cpu0->cpu0_L2C LOAD         ACCESS:    4902269 HIT:    3434905 MISS:    1467364 MSHR_MERGE:    1074406
+cpu0->cpu0_L2C RFO          ACCESS:         34 HIT:          0 MISS:         34 MSHR_MERGE:          0
+cpu0->cpu0_L2C PREFETCH     ACCESS:    6970305 HIT:          0 MISS:    6970305 MSHR_MERGE:       6680
+cpu0->cpu0_L2C WRITE        ACCESS:    1646290 HIT:    1646290 MISS:          0 MSHR_MERGE:          0
+cpu0->cpu0_L2C TRANSLATION  ACCESS:      86199 HIT:          0 MISS:      86199 MSHR_MERGE:          0
+cpu0->cpu0_L2C PREFETCH REQUESTED:    6970305 ISSUED:    6970305 USEFUL:    4509311 USELESS:    1896310
+cpu0->cpu0_L2C PREFETCH ACCURACY: 0.6469 (pf_useful=4509311 / pf_issued=6970305)
+cpu0->cpu0_L2C DEMAND MISS (LOAD+RFO):    1467398
+cpu0->cpu0_L2C AVERAGE MISS LATENCY: 191.9 cycles
+cpu0->cpu0_L1I TOTAL        ACCESS:   27503566 HIT:   27503552 MISS:         14 MSHR_MERGE:          3
+cpu0->cpu0_L1I LOAD         ACCESS:   27503566 HIT:   27503552 MISS:         14 MSHR_MERGE:          3
+cpu0->cpu0_L1I RFO          ACCESS:          0 HIT:          0 MISS:          0 MSHR_MERGE:          0
+cpu0->cpu0_L1I PREFETCH     ACCESS:          0 HIT:          0 MISS:          0 MSHR_MERGE:          0
+cpu0->cpu0_L1I WRITE        ACCESS:          0 HIT:          0 MISS:          0 MSHR_MERGE:          0
+cpu0->cpu0_L1I TRANSLATION  ACCESS:          0 HIT:          0 MISS:          0 MSHR_MERGE:          0
+cpu0->cpu0_L1I PREFETCH REQUESTED:          0 ISSUED:          0 USEFUL:          0 USELESS:          0
+cpu0->cpu0_L1I PREFETCH ACCURACY: - (pf_useful=0 / pf_issued=0)
+cpu0->cpu0_L1I DEMAND MISS (LOAD+RFO):         14
+cpu0->cpu0_L1I AVERAGE MISS LATENCY: 241.8 cycles
+cpu0->cpu0_L1D TOTAL        ACCESS:   51581014 HIT:   38876300 MISS:   12704714 MSHR_MERGE:    7716222
+cpu0->cpu0_L1D LOAD         ACCESS:   46983938 HIT:   34365527 MISS:   12618411 MSHR_MERGE:    7716152
+cpu0->cpu0_L1D RFO          ACCESS:          0 HIT:          0 MISS:          0 MSHR_MERGE:          0
+cpu0->cpu0_L1D PREFETCH     ACCESS:          0 HIT:          0 MISS:          0 MSHR_MERGE:          0
+cpu0->cpu0_L1D WRITE        ACCESS:    4443846 HIT:    4443742 MISS:        104 MSHR_MERGE:         70
+cpu0->cpu0_L1D TRANSLATION  ACCESS:     153230 HIT:      67031 MISS:      86199 MSHR_MERGE:          0
+cpu0->cpu0_L1D PREFETCH REQUESTED:          0 ISSUED:          0 USEFUL:          0 USELESS:          0
+cpu0->cpu0_L1D PREFETCH ACCURACY: - (pf_useful=0 / pf_issued=0)
+cpu0->cpu0_L1D DEMAND MISS (LOAD+RFO):   12618411
+cpu0->cpu0_L1D AVERAGE MISS LATENCY: 68.09 cycles
+cpu0->cpu0_ITLB TOTAL        ACCESS:   20670675 HIT:   20670675 MISS:          0 MSHR_MERGE:          0
+cpu0->cpu0_ITLB LOAD         ACCESS:   20670675 HIT:   20670675 MISS:          0 MSHR_MERGE:          0
+cpu0->cpu0_ITLB RFO          ACCESS:          0 HIT:          0 MISS:          0 MSHR_MERGE:          0
+cpu0->cpu0_ITLB PREFETCH     ACCESS:          0 HIT:          0 MISS:          0 MSHR_MERGE:          0
+cpu0->cpu0_ITLB WRITE        ACCESS:          0 HIT:          0 MISS:          0 MSHR_MERGE:          0
+cpu0->cpu0_ITLB TRANSLATION  ACCESS:          0 HIT:          0 MISS:          0 MSHR_MERGE:          0
+cpu0->cpu0_ITLB PREFETCH REQUESTED:          0 ISSUED:          0 USEFUL:          0 USELESS:          0
+cpu0->cpu0_ITLB PREFETCH ACCURACY: - (pf_useful=0 / pf_issued=0)
+cpu0->cpu0_ITLB DEMAND MISS (LOAD+RFO):          0
+cpu0->cpu0_ITLB AVERAGE MISS LATENCY: - cycles
+cpu0->cpu0_DTLB TOTAL        ACCESS:   50160198 HIT:   49734800 MISS:     425398 MSHR_MERGE:     348783
+cpu0->cpu0_DTLB LOAD         ACCESS:   50160198 HIT:   49734800 MISS:     425398 MSHR_MERGE:     348783
+cpu0->cpu0_DTLB RFO          ACCESS:          0 HIT:          0 MISS:          0 MSHR_MERGE:          0
+cpu0->cpu0_DTLB PREFETCH     ACCESS:          0 HIT:          0 MISS:          0 MSHR_MERGE:          0
+cpu0->cpu0_DTLB WRITE        ACCESS:          0 HIT:          0 MISS:          0 MSHR_MERGE:          0
+cpu0->cpu0_DTLB TRANSLATION  ACCESS:          0 HIT:          0 MISS:          0 MSHR_MERGE:          0
+cpu0->cpu0_DTLB PREFETCH REQUESTED:          0 ISSUED:          0 USEFUL:          0 USELESS:          0
+cpu0->cpu0_DTLB PREFETCH ACCURACY: - (pf_useful=0 / pf_issued=0)
+cpu0->cpu0_DTLB DEMAND MISS (LOAD+RFO):     425398
+cpu0->cpu0_DTLB AVERAGE MISS LATENCY: 432.3 cycles
+cpu0->LLC TOTAL        ACCESS:    9093182 HIT:    1728888 MISS:    7364294 MSHR_MERGE:       1309
+cpu0->LLC LOAD         ACCESS:     392958 HIT:      78512 MISS:     314446 MSHR_MERGE:       1309
+cpu0->LLC RFO          ACCESS:         34 HIT:          0 MISS:         34 MSHR_MERGE:          0
+cpu0->LLC PREFETCH     ACCESS:    6963625 HIT:         10 MISS:    6963615 MSHR_MERGE:          0
+cpu0->LLC WRITE        ACCESS:    1650366 HIT:    1650366 MISS:          0 MSHR_MERGE:          0
+cpu0->LLC TRANSLATION  ACCESS:      86199 HIT:          0 MISS:      86199 MSHR_MERGE:          0
+cpu0->LLC PREFETCH REQUESTED:          0 ISSUED:          0 USEFUL:          0 USELESS:          0
+cpu0->LLC PREFETCH ACCURACY: - (pf_useful=0 / pf_issued=0)
+cpu0->LLC DEMAND MISS (LOAD+RFO):     314480
+cpu0->LLC AVERAGE MISS LATENCY: 279.1 cycles
+
+DRAM Statistics
+
+Channel 0 RQ ROW_BUFFER_HIT:    2386932
+  ROW_BUFFER_MISS:    4976045
+  AVG DBUS CONGESTED CYCLE: 4.668
+Channel 0 WQ ROW_BUFFER_HIT:     181232
+  ROW_BUFFER_MISS:    1483634
+  FULL:          0
+Channel 0 REFRESHES ISSUED:      21557
+
+=== Prefetcher Evaluation Metrics ===
+  Accuracy = pf_useful / pf_issued
+  Coverage = (baseline_demand_miss - current_demand_miss) / baseline_demand_miss
+  (counting: pf_useful @ cache.cc:try_hit/handle_miss, pf_issued @ cache.cc:prefetch_line,
+             demand_miss(LOAD+RFO) @ cache.cc:handle_miss)
+
+cpu0_STLB ACCURACY: - (pf_useful=0 / pf_issued=0)
+cpu0_STLB COVERAGE: - (no baseline provided; run without prefetcher and pass --baseline-demand-miss cpu0_STLB:76615)
+
+cpu0_L2C ACCURACY: 0.6469 (pf_useful=4509311 / pf_issued=6970305)
+cpu0_L2C COVERAGE: - (no baseline provided; run without prefetcher and pass --baseline-demand-miss cpu0_L2C:1467398)
+
+cpu0_L1I ACCURACY: - (pf_useful=0 / pf_issued=0)
+cpu0_L1I COVERAGE: - (no baseline provided; run without prefetcher and pass --baseline-demand-miss cpu0_L1I:14)
+
+cpu0_L1D ACCURACY: - (pf_useful=0 / pf_issued=0)
+cpu0_L1D COVERAGE: - (no baseline provided; run without prefetcher and pass --baseline-demand-miss cpu0_L1D:12618411)
+
+cpu0_ITLB ACCURACY: - (pf_useful=0 / pf_issued=0)
+cpu0_ITLB COVERAGE: - (no baseline provided; run without prefetcher and pass --baseline-demand-miss cpu0_ITLB:0)
+
+cpu0_DTLB ACCURACY: - (pf_useful=0 / pf_issued=0)
+cpu0_DTLB COVERAGE: - (no baseline provided; run without prefetcher and pass --baseline-demand-miss cpu0_DTLB:425398)
+
+LLC ACCURACY: - (pf_useful=0 / pf_issued=0)
+LLC COVERAGE: - (no baseline provided; run without prefetcher and pass --baseline-demand-miss LLC:314480)

@@ -14,6 +14,11 @@
  * limitations under the License.
  */
 
+/*
+ * Modified by seop803 (2026): added per-cache ACCURACY, TIMELINESS, and
+ * DEMAND MISS report lines. See NOTICE.md for details.
+ */
+
 #include <cmath>
 #include <numeric>
 #include <ratio>
@@ -118,6 +123,23 @@ std::vector<std::string> champsim::plain_printer::format(CACHE::stats_type stats
 
     lines.push_back(fmt::format("cpu{}->{} PREFETCH REQUESTED: {:10} ISSUED: {:10} USEFUL: {:10} USELESS: {:10}", cpu, stats.name, stats.pf_requested,
                                 stats.pf_issued, stats.pf_useful, stats.pf_useless));
+
+    // Accuracy = pf_useful / pf_issued
+    lines.push_back(fmt::format("cpu{}->{} PREFETCH ACCURACY: {} (pf_useful={} / pf_issued={})", cpu, stats.name,
+                                ::print_ratio(stats.pf_useful, stats.pf_issued), stats.pf_useful, stats.pf_issued));
+
+    // Timeliness = pf_timely / pf_useful, where pf_timely = pf_useful - pf_late
+    // pf_late: prefetch still in-flight (MSHR) when demand arrived (handle_miss)
+    // pf_timely: prefetch already filled when demand arrived (try_hit)
+    uint64_t pf_timely = (stats.pf_useful >= stats.pf_late) ? (stats.pf_useful - stats.pf_late) : 0;
+    lines.push_back(fmt::format("cpu{}->{} PREFETCH TIMELINESS: {} (pf_timely={} / pf_useful={}) [pf_late={}]", cpu, stats.name,
+                                ::print_ratio(pf_timely, stats.pf_useful), pf_timely, stats.pf_useful, stats.pf_late));
+
+    // Demand miss (LOAD + RFO) -- used as current_demand_miss for coverage calculation
+    // counting logic: misses.increment() in cache.cc handle_miss() L.369
+    misses_value_type demand_miss = stats.misses.value_or(std::pair{access_type::LOAD, cpu}, misses_value_type{})
+                                  + stats.misses.value_or(std::pair{access_type::RFO,  cpu}, misses_value_type{});
+    lines.push_back(fmt::format("cpu{}->{} DEMAND MISS (LOAD+RFO): {:10d}", cpu, stats.name, demand_miss));
 
     uint64_t total_downstream_demands = total_mshr_return - stats.mshr_return.value_or(std::pair{access_type::PREFETCH, cpu}, mshr_return_value_type{});
     lines.push_back(

@@ -1,89 +1,87 @@
-# ChampSim
+# Prefetchers
 
-![GitHub](https://img.shields.io/github/license/ChampSim/ChampSim)
-![GitHub Workflow Status](https://img.shields.io/github/actions/workflow/status/ChampSim/ChampSim/test.yml)
-![GitHub forks](https://img.shields.io/github/forks/ChampSim/ChampSim)
-[![Coverage Status](https://coveralls.io/repos/github/ChampSim/ChampSim/badge.svg?branch=develop)](https://coveralls.io/github/ChampSim/ChampSim?branch=develop)
+A [ChampSim](https://github.com/ChampSim/ChampSim) fork for runtime-aware,
+ML-assisted hardware prefetching research. This repository is currently in
+its **baseline** stage: an original Best-Offset Prefetcher (BOP)
+implementation, evaluated against ChampSim's built-in prefetchers on a
+literature-motivated set of SPEC CPU2006 workloads.
 
-ChampSim is a trace-based simulator for a microarchitecture study. If you have questions about how to use ChampSim, we encourage you to search the threads in the Discussions tab or start your own thread. If you are aware of a bug or have a feature request, open a new Issue.
+- **What changed vs. upstream ChampSim**, and why: [`NOTICE.md`](NOTICE.md)
+- **Project goal, current stage, and what's next**: [`research/overview.md`](research/overview.md)
+- **Why these workloads**: [`research/workload_selection.md`](research/workload_selection.md)
+- **Literature review** (BOP, Sandbox, and the rest of the reading list): [`research/paper_reviews.md`](research/paper_reviews.md)
+- **Results**: no-prefetch vs. next-line/stride/AMPM/SPP vs. BOP, all six workloads: [`research/results/baseline_comparison.md`](research/results/baseline_comparison.md)
+- **New prefetcher implementation**: [`prefetcher/bop/`](prefetcher/bop/) (design brief: [`research/bop_design_spec.txt`](research/bop_design_spec.txt))
 
-# Using ChampSim
+## License
 
-ChampSim is the result of academic research. If you use this software in your work, please cite it using the following reference:
+ChampSim is licensed under Apache-2.0 (see [`LICENSE`](LICENSE)); this fork
+keeps that license for the derivative work as well. See
+[`NOTICE.md`](NOTICE.md) for the list of modified files and new files added
+on top of upstream ChampSim, per Apache-2.0 §4(b)/(c).
+
+If you use ChampSim itself in your work, please cite it (see upstream's
+request, reproduced here since this is a derivative work):
 
     Gober, N., Chacon, G., Wang, L., Gratz, P. V., Jimenez, D. A., Teran, E., Pugsley, S., & Kim, J. (2022). The Championship Simulator: Architectural Simulation for Education and Competition. https://doi.org/10.48550/arXiv.2210.14324
 
-If you use ChampSim in your work, you may submit a pull request modifying `PUBLICATIONS_USING_CHAMPSIM.bib` to have it featured in [the documentation](https://champsim.github.io/ChampSim/master/Publications-using-champsim.html).
+---
 
-# Download dependencies
+## Building and running (upstream ChampSim instructions)
 
-ChampSim uses [vcpkg](https://vcpkg.io) to manage its dependencies. In this repository, vcpkg is included as a submodule. You can download the dependencies with
-```
+### Download dependencies
+
+ChampSim uses [vcpkg](https://vcpkg.io) to manage its dependencies, included
+here as a submodule:
+```sh
 git submodule update --init
 vcpkg/bootstrap-vcpkg.sh
 vcpkg/vcpkg install
 ```
 
-# Compile
+### Compile
 
-ChampSim takes a JSON configuration script. Examine `champsim_config.json` for a fully-specified example. All options described in this file are optional and will be replaced with defaults if not specified. The configuration scrip can also be run without input, in which case an empty file is assumed.
-```
-$ ./config.sh <configuration file>
-$ make
-```
-
-# Download DPC-3 trace
-
-Traces used for the 3rd Data Prefetching Championship (DPC-3) can be found here. (https://dpc3.compas.cs.stonybrook.edu/champsim-traces/speccpu/) A set of traces used for the 2nd Cache Replacement Championship (CRC-2) can be found from this link. (http://bit.ly/2t2nkUj)
-
-Storage for these traces is kindly provided by Daniel Jimenez (Texas A&M University) and Mike Ferdman (Stony Brook University). If you find yourself frequently using ChampSim, it is highly encouraged that you maintain your own repository of traces, in case the links ever break.
-
-# Run simulation
-
-Execute the binary directly.
-```
-$ bin/champsim --warmup-instructions 200000000 --simulation-instructions 500000000 ~/path/to/traces/600.perlbench_s-210B.champsimtrace.xz
+ChampSim takes a JSON configuration script; see `champsim_config.json` for a
+fully-specified example (currently configured to build the L2 prefetcher as
+`bop`, this fork's implementation). All options in it are optional and fall
+back to defaults if omitted.
+```sh
+./config.sh champsim_config.json
+make
 ```
 
-The number of warmup and simulation instructions given will be the number of instructions retired. Note that the statistics printed at the end of the simulation include only the simulation phase.
+### Run a simulation
 
-# Add your own branch predictor, data prefetchers, and replacement policy
-**Copy an empty template**
-```
-$ mkdir prefetcher/mypref
-$ cp prefetcher/no_l2c/no.cc prefetcher/mypref/mypref.cc
+```sh
+bin/champsim --warmup-instructions 50000000 --simulation-instructions 200000000 ~/path/to/traces/410.bwaves-945B.champsimtrace.xz
 ```
 
-**Work on your algorithms with your favorite text editor**
+The warmup/simulation instruction counts are the number of instructions
+retired; printed statistics cover only the simulation phase. To compute
+prefetch coverage against a `no`-prefetcher baseline, also pass
+`--baseline-demand-miss L2C:<baseline_demand_miss_count>` (see
+[`research/methodology.md`](research/methodology.md)).
+
+### Switching prefetchers
+
+Set `L2C.prefetcher` in the configuration file to `no`, `next_line`,
+`stride`, `ampm`, `spp`, or `bop`, then re-run `./config.sh` and `make` (the
+prefetcher module is selected at build time).
+
+### Adding your own prefetcher
+
+```sh
+mkdir prefetcher/mypref
+cp prefetcher/no_l2c/no.cc prefetcher/mypref/mypref.cc
+# edit prefetcher/mypref/mypref.cc, then set "prefetcher": "mypref" in
+# champsim_config.json's L2C section, and rebuild.
 ```
-$ vim prefetcher/mypref/mypref.cc
-```
 
-**Compile and test**
-Add your prefetcher to the configuration file.
-```
-{
-    "L2C": {
-        "prefetcher": "mypref"
-    }
-}
-```
-Note that the example prefetcher is an L2 prefetcher. You might design a prefetcher for a different level.
+### Traces
 
-```
-$ ./config.sh <configuration file>
-$ make
-$ bin/champsim --warmup-instructions 200000000 --simulation-instructions 500000000 600.perlbench_s-210B.champsimtrace.xz
-```
-
-# How to create traces
-
-Program traces are available in a variety of locations, however, many ChampSim users wish to trace their own programs for research purposes.
-Example tracing utilities are provided in the `tracer/` directory.
-
-# Evaluate Simulation
-
-ChampSim measures the IPC (Instruction Per Cycle) value as a performance metric. <br>
-There are some other useful metrics printed out at the end of simulation. <br>
-
-Good luck and be a champion! <br>
+This fork's experiments use standard ChampSim-format traces (`*.champsimtrace.xz`);
+see [`research/results/raw/README.md`](research/results/raw/README.md) for
+which traces and where to find them. For other traces: DPC-3 SPEC CPU traces
+(https://dpc3.compas.cs.stonybrook.edu/champsim-traces/speccpu/) or CRC-2
+traces (http://bit.ly/2t2nkUj); tracing your own programs is covered in
+`tracer/`.
