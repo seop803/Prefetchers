@@ -1,5 +1,13 @@
 # Paper Reviews
 
+> Audit note (2026-09-06): these are historical literature/selection notes,
+> not a verified reproduction study. Per-workload expectations are hypotheses;
+> the corrected logs do not establish offset convergence or throttling causes.
+> Exact paper claims and bibliography still need checking against primary texts.
+> See [the implementation audit](implementation_audit.md) and
+> [recomputed results](results/baseline_comparison.md).
+
+
 Literature review conducted as background for this project — a survey of
 hardware and ML-based prefetching papers, read with an eye toward what a
 runtime-adaptive / ML-assisted prefetch *controller* would need to exploit or
@@ -35,12 +43,10 @@ conclusion*, plus a "연구와 연결" (connection to this project) section.
 | 10 | Alecto | HPCA 2025 |
 | 11 | Feedback Directed Prefetching | HPCA 2007 |
 
-Full written reviews exist so far for #1 (Sandbox) and #2 (BOP), below, since
-those are the two prefetchers implemented and evaluated in this repository
-(BOP: `prefetcher/bop/`). The remaining papers were read to build the
-background in `research/overview.md` and `research/methodology.md`; reviews
-for them will be added as the project moves into the ML-generation and
-runtime-control stages described there.
+Written notes for Sandbox and BOP follow. Only BOP has a custom module in
+this repository; there is no Sandbox implementation or Sandbox result set.
+The remaining titles are a reading list, not evidence that those papers
+have been reviewed or reproduced.
 
 ---
 

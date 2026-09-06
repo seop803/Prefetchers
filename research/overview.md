@@ -10,13 +10,17 @@ have well-known, workload-dependent failure modes (`mcf`-style pointer
 chasing, accuracy/coverage/timeliness trade-offs) that a controller needs a
 concrete baseline understanding of before it can usefully arbitrate.
 
-## Current stage: baselines
+## Current stage: baseline audit
+
+The archived results and implementation have unresolved provenance and
+adaptation limitations. Read [the audit](implementation_audit.md) before
+using them as evidence of a particular algorithmic failure mode.
 
 This repository currently covers the **baseline** stage:
 
 1. A ChampSim fork with an original **Best-Offset Prefetcher (BOP)**
    implementation (`prefetcher/bop/`), evaluated against ChampSim's built-in
-   `next_line`, `stride`, `ampm`, and `spp` prefetchers.
+   `next_line`, `ip_stride`, `va_ampm_lite`, and `spp_dev` prefetchers.
 2. Accuracy / coverage / timeliness instrumentation added to ChampSim's stats
    pipeline (see `NOTICE.md`) so every prefetcher can be compared on the same
    footing.
@@ -35,10 +39,8 @@ Following the structure sketched during project setup:
   Access Patterns", "A New Formulation of Neural Data Prefetching" (ISCA'24),
   and CLIP (MICRO'23).
 - **Runtime control** — gating, candidate selection, and arbitration logic
-  sitting above one or more baseline prefetchers, directly targeting the
-  failure modes surfaced in this baseline stage: BOP's low-score throttling
-  going inactive on `mcf`/`omnetpp` instead of adapting, and the
-  accuracy-without-coverage gap seen on `libquantum`. Micro-Armed Bandit
+  sitting above one or more baseline prefetchers, testing workload-dependent hypotheses after validating the baseline
+  implementation and collecting phase-level learning telemetry. Micro-Armed Bandit
   (MICRO'23), IPCP (ISCA'20), and Alecto (HPCA'25) are the closest prior work
   here.
 

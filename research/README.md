@@ -17,3 +17,5 @@ simulator itself).
 - [`results/baseline_comparison.md`](results/baseline_comparison.md) —
   no-prefetch / next-line / stride / AMPM / SPP / BOP compared across all six
   workloads, with [raw ChampSim output](results/raw/) for every run.
+
+- [`implementation_audit.md`](implementation_audit.md) — verified errors, remaining design constraints and provenance limits.

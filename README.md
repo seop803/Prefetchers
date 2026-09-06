@@ -2,9 +2,10 @@
 
 A [ChampSim](https://github.com/ChampSim/ChampSim) fork for runtime-aware,
 ML-assisted hardware prefetching research. This repository is currently in
-its **baseline** stage: an original Best-Offset Prefetcher (BOP)
-implementation, evaluated against ChampSim's built-in prefetchers on a
-literature-motivated set of SPEC CPU2006 workloads.
+its **baseline** stage: a BOP-inspired implementation and archived SPEC CPU2006 baseline logs.
+The historical logs are not tied to exact build configurations; review
+[known implementation and reproducibility limits](research/implementation_audit.md)
+before treating them as validation of the current code.
 
 - **What changed vs. upstream ChampSim**, and why: [`NOTICE.md`](NOTICE.md)
 - **Project goal, current stage, and what's next**: [`research/overview.md`](research/overview.md)
@@ -18,7 +19,7 @@ literature-motivated set of SPEC CPU2006 workloads.
 ChampSim is licensed under Apache-2.0 (see [`LICENSE`](LICENSE)); this fork
 keeps that license for the derivative work as well. See
 [`NOTICE.md`](NOTICE.md) for the list of modified files and new files added
-on top of upstream ChampSim, per Apache-2.0 §4(b)/(c).
+on top of upstream ChampSim, alongside the retained upstream copyright notices.
 
 If you use ChampSim itself in your work, please cite it (see upstream's
 request, reproduced here since this is a derivative work):
@@ -59,21 +60,23 @@ bin/champsim --warmup-instructions 50000000 --simulation-instructions 200000000 
 The warmup/simulation instruction counts are the number of instructions
 retired; printed statistics cover only the simulation phase. To compute
 prefetch coverage against a `no`-prefetcher baseline, also pass
-`--baseline-demand-miss L2C:<baseline_demand_miss_count>` (see
+`--baseline-demand-miss cpu0_L2C:<baseline_demand_miss_count>` (see
 [`research/methodology.md`](research/methodology.md)).
 
 ### Switching prefetchers
 
 Set `L2C.prefetcher` in the configuration file to `no`, `next_line`,
-`stride`, `ampm`, `spp`, or `bop`, then re-run `./config.sh` and `make` (the
+`ip_stride`, `va_ampm_lite`, `spp_dev`, or `bop`, then re-run `./config.sh` and `make` (the
 prefetcher module is selected at build time).
 
 ### Adding your own prefetcher
 
 ```sh
 mkdir prefetcher/mypref
-cp prefetcher/no_l2c/no.cc prefetcher/mypref/mypref.cc
-# edit prefetcher/mypref/mypref.cc, then set "prefetcher": "mypref" in
+cp prefetcher/no/no.cc prefetcher/mypref/mypref.cc
+cp prefetcher/no/no.h prefetcher/mypref/mypref.h
+# Rename the no class, header guard, and include to mypref in both files.
+# Implement callbacks, then set "prefetcher": "mypref" in
 # champsim_config.json's L2C section, and rebuild.
 ```
 

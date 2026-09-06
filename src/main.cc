@@ -20,6 +20,7 @@
  */
 
 #include <algorithm>
+#include <charconv>
 #include <fstream>
 #include <map>
 #include <numeric>
@@ -92,11 +93,34 @@ int main(int argc, char** argv) // NOLINT(bugprone-exception-escape)
 
   app.add_option("--baseline-demand-miss", baseline_miss_args,
                  "Baseline demand miss count (no-prefetch run) for coverage calculation. "
-                 "Format: CACHE_NAME:COUNT (e.g., L2C:12345). Repeatable for multiple caches.");
+                 "Format: CACHE_NAME:COUNT (e.g., cpu0_L2C:12345). Repeatable for multiple caches.");
 
   app.add_option("traces", trace_names, "The paths to the traces")->required()->expected(NUM_CPUS)->check(CLI::ExistingFile);
 
   CLI11_PARSE(app, argc, argv);
+
+  // Reject invalid baselines before paying the cost of a simulation.
+  std::map<std::string, uint64_t> baseline_miss_map;
+  for (const auto& arg : baseline_miss_args) {
+    const auto sep = arg.find(':');
+    uint64_t count = 0;
+    if (sep == std::string::npos || sep == 0 || sep + 1 == arg.size()) {
+      fmt::print(stderr, "Invalid baseline '{}': expected CACHE_NAME:COUNT\n", arg);
+      return 1;
+    }
+    const auto name = arg.substr(0, sep);
+    const char* first = arg.data() + sep + 1;
+    const char* last = arg.data() + arg.size();
+    const auto parsed = std::from_chars(first, last, count);
+    bool known_cache = false;
+    for (const auto& cache : gen_environment.cache_view())
+      known_cache = known_cache || cache.NAME == name;
+    if (parsed.ec != std::errc{} || parsed.ptr != last || !known_cache || baseline_miss_map.count(name)) {
+      fmt::print(stderr, "Invalid baseline '{}': use a unique, exact cache name and an unsigned integer count\n", arg);
+      return 1;
+    }
+    baseline_miss_map.emplace(name, count);
+  }
 
   const bool warmup_given = (warmup_instr_option->count() > 0) || (deprec_warmup_instr_option->count() > 0);
   const bool simulation_given = (sim_instr_option->count() > 0) || (deprec_sim_instr_option->count() > 0);
@@ -132,15 +156,6 @@ int main(int argc, char** argv) // NOLINT(bugprone-exception-escape)
              phases.at(0).length, phases.at(1).length, std::size(gen_environment.cpu_view()), PAGE_SIZE);
 
   auto phase_stats = champsim::main(gen_environment, phases, traces);
-
-  // Parse --baseline-demand-miss arguments (format: CACHE_NAME:VALUE)
-  std::map<std::string, uint64_t> baseline_miss_map;
-  for (const auto& arg : baseline_miss_args) {
-    auto sep = arg.find(':');
-    if (sep != std::string::npos) {
-      baseline_miss_map[arg.substr(0, sep)] = std::stoull(arg.substr(sep + 1));
-    }
-  }
 
   fmt::print("\nChampSim completed all CPUs\n\n");
 
@@ -189,7 +204,7 @@ int main(int argc, char** argv) // NOLINT(bugprone-exception-escape)
         uint64_t baseline = baseline_it->second;
         std::string coverage_str;
         if (baseline > 0) {
-          coverage_str = fmt::format("{:.4f}", static_cast<double>(static_cast<long>(baseline) - current_demand_miss) / static_cast<double>(baseline));
+          coverage_str = fmt::format("{:.4f}", (static_cast<double>(baseline) - static_cast<double>(current_demand_miss)) / static_cast<double>(baseline));
         } else {
           coverage_str = "-";
         }

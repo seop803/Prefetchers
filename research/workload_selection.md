@@ -1,5 +1,13 @@
 # Workload Selection Rationale (SPEC CPU2006)
 
+> Audit note (2026-09-06): these are historical literature/selection notes,
+> not a verified reproduction study. Per-workload expectations are hypotheses;
+> the corrected logs do not establish offset convergence or throttling causes.
+> Exact paper claims and bibliography still need checking against primary texts.
+> See [the implementation audit](implementation_audit.md) and
+> [recomputed results](results/baseline_comparison.md).
+
+
 Six SPEC CPU2006 traces were selected as the baseline workload set for this
 project. This document records *why* those six and not a broader or
 differently-chosen set — written before running the experiments in

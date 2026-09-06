@@ -11,11 +11,15 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <stdexcept>
 
 #include "cache.h"
 
 void bop::prefetcher_initialize()
 {
+  if (::BLOCK_SIZE != BLOCK_SIZE || ::PAGE_SIZE != PAGE_SIZE)
+    throw std::invalid_argument("BOP requires 64-byte blocks and 4-KiB pages");
+
   initialize_offsets();
   reset_scores();
 
@@ -162,13 +166,4 @@ uint32_t bop::prefetcher_cache_fill(champsim::address addr, long set, long way, 
   (void)evicted_addr;
 
   return metadata_in;
-}
-
-void bop::prefetcher_cycle_operate()
-{
-  static bool once = false;
-  if (!once) {
-    std::fprintf(stderr, "[BOP] prefetcher_cycle_operate called\n");
-    once = true;
-  }
 }

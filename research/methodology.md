@@ -14,7 +14,7 @@ bin/champsim --warmup-instructions 50000000 --simulation-instructions 200000000 
 ```
 
 The L2 prefetcher under test is selected via `champsim_config.json`'s
-`L2C.prefetcher` field (`no`, `next_line`, `stride`, `ampm`, `spp`, `bop`).
+`L2C.prefetcher` field (`no`, `next_line`, `ip_stride`, `va_ampm_lite`, `spp_dev`, `bop`).
 Each (workload × prefetcher) combination is run independently; ChampSim is
 rebuilt (`./config.sh` + `make`) between prefetcher changes since the
 prefetcher module is selected at configuration/build time, not at runtime.
@@ -32,7 +32,7 @@ diff):
 - **Coverage** = `(baseline_demand_miss − current_demand_miss) /
   baseline_demand_miss`, where `baseline_demand_miss` is the LOAD+RFO demand
   miss count from a `no`-prefetcher run of the same trace. Passed in via
-  `bin/champsim --baseline-demand-miss L2C:<count> ...`, or read directly off
+  `bin/champsim --baseline-demand-miss cpu0_L2C:<count> ...`, or read directly off
   the `no`-prefetcher run's own `DEMAND MISS (LOAD+RFO)` line when computing
   it by hand.
 
@@ -54,8 +54,22 @@ them).
 
 ## Reproducibility
 
-Every run's full `bin/champsim` stdout is checked into
-[`results/raw/`](results/raw/), organized by prefetcher configuration. The
-aggregated comparison in
-[`results/baseline_comparison.md`](results/baseline_comparison.md) is derived
-directly from these raw files.
+The checked-in logs are historical ROI excerpts. They do not establish
+which exact source revision, configuration or warmup count was used.
+The commands above describe how to run the current checkout, not proof
+of the historical setup. Current module names are `no`, `next_line`,
+`ip_stride`, `va_ampm_lite`, `spp_dev`, and `bop`; historical labels such
+as `stride_basic` do not prove identity with those current modules.
+
+Regenerate or verify the comparison without simulator dependencies:
+
+```sh
+python3 research/scripts/summarize_results.py
+python3 research/scripts/summarize_results.py --check
+```
+
+Archive the exact source revision, configuration JSON, trace SHA-256,
+command, warmup count and full stdout for each future run. For definition
+and implementation caveats, read [the audit](implementation_audit.md).
+Coverage remains signed; negative values represent more demand misses.
+Demand MPKI uses LOAD+RFO misses and actual ROI retired instructions.

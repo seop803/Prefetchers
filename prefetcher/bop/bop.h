@@ -55,8 +55,6 @@ public:
   uint32_t prefetcher_cache_fill(champsim::address addr, long set, long way, uint8_t prefetch,
                                  champsim::address evicted_addr, uint32_t metadata_in);
 
-  void prefetcher_cycle_operate();
-
 private:
   void initialize_offsets();
   void reset_scores();

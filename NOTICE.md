@@ -7,13 +7,15 @@ hardware prefetching research project; it is not affiliated with or endorsed
 by the ChampSim project or its contributors.
 
 Per Apache-2.0 §4(b), the files listed below have been modified from the
-upstream ChampSim source and carry an in-file notice at the point of change.
+upstream ChampSim source with source-code change notices; the JSON configuration change is recorded here.
 All original copyright and license headers have been retained.
 
 ## Modified files
 
 | File | Change |
 |---|---|
+| `README.md` | Replaced upstream introduction with project scope, build instructions and attribution. |
+| `src/json_printer.cc` | Export the late-prefetch counter in JSON. |
 | `champsim_config.json` | Set `L2C.prefetcher` to `"bop"` to enable the custom Best-Offset Prefetcher for experiments. |
 | `inc/cache_stats.h` | Added a `pf_late` counter to `cache_stats` (prefetches that were still in-flight in the MSHR when the demand access arrived). |
 | `src/cache_stats.cc` | Propagated `pf_late` through the stats-difference operator. |
@@ -38,3 +40,7 @@ to evaluate the custom BOP prefetcher against ChampSim's built-in prefetchers
 (`no`, `next_line`, `stride`, `ampm`, `spp`) on a fixed set of SPEC CPU2006
 workloads — see `research/results/baseline_comparison.md` for the resulting
 data and `research/workload_selection.md` for why those workloads were chosen.
+
+Review updates (2026-09-06): validate baseline CLI inputs before simulation,
+export JSON lateness, guard BOP geometry, remove debug output, and generate
+historical comparisons from archived counters. See research/implementation_audit.md.

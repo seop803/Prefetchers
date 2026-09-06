@@ -1,15 +1,12 @@
 # Raw results
 
-Full `bin/champsim` stdout for every (workload × prefetcher) run behind
-[`../baseline_comparison.md`](../baseline_comparison.md), one file per run,
-organized by prefetcher configuration:
-
-- `no_prefetcher/` — `L2C.prefetcher = "no"` (baseline)
-- `next_line_basic/` — `L2C.prefetcher = "next_line"`
-- `stride_basic/` — `L2C.prefetcher = "stride"`
-- `ampm_basic/` — `L2C.prefetcher = "ampm"`
-- `spp_basic/` — `L2C.prefetcher = "spp"`
-- `bop/` — `L2C.prefetcher = "bop"` (this repository's implementation)
+Historical simulation-ROI output for the 36 runs behind
+[`../baseline_comparison.md`](../baseline_comparison.md). Original logs are
+preserved unchanged. Directory names (`no_prefetcher`, `next_line_basic`,
+`stride_basic`, `ampm_basic`, `spp_basic`, `bop`) are historical labels;
+the exact configurations and build revisions were not archived. They
+cannot establish a mapping to the current checkout's modules. Non-BOP
+logs do not include timeliness counters.
 
 ## Traces
 
