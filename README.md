@@ -10,8 +10,9 @@ literature-motivated set of SPEC CPU2006 workloads.
 - **Project goal, current stage, and what's next**: [`research/overview.md`](research/overview.md)
 - **Why these workloads**: [`research/workload_selection.md`](research/workload_selection.md)
 - **Literature review** (BOP, Sandbox, and the rest of the reading list): [`research/paper_reviews.md`](research/paper_reviews.md)
-- **Results**: no-prefetch vs. next-line/stride/AMPM/SPP vs. BOP, all six workloads: [`research/results/baseline_comparison.md`](research/results/baseline_comparison.md)
+- **Results**: no-prefetch vs. next-line/stride/AMPM/SPP vs. BOP, all six workloads: [`research/results/baseline_comparison.md`](research/results/baseline_comparison.md) (historical; see below to reproduce)
 - **New prefetcher implementation**: [`prefetcher/bop/`](prefetcher/bop/) (design brief: [`research/bop_design_spec.txt`](research/bop_design_spec.txt))
+- **Reproducing the baseline matrix**: `python3 research/scripts/run_experiments.py --check` (sanity-checks the automation itself), then see [`research/methodology.md#automation`](research/methodology.md#automation) for `--dry-run`/`--smoke`/full-run/`--resume` and the result parser.
 
 ## License
 

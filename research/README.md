@@ -17,3 +17,9 @@ simulator itself).
 - [`results/baseline_comparison.md`](results/baseline_comparison.md) —
   no-prefetch / next-line / stride / AMPM / SPP / BOP compared across all six
   workloads, with [raw ChampSim output](results/raw/) for every run.
+  **Historical** — see the reproducibility automation below to regenerate
+  from current source.
+- [`scripts/`](scripts/) — reproducible build/run/parse automation for the
+  baseline matrix (config generation, an isolated per-prefetcher build, a
+  resumable experiment runner, and a log parser). Walkthrough:
+  [`methodology.md#automation`](methodology.md#automation).
