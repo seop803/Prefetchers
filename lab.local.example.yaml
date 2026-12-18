@@ -1,0 +1,19 @@
+# Copy to lab.local.yaml (untracked) and edit for this machine.
+trace_root: ~/champsim_traces        # directory holding <workload>.champsimtrace.xz
+
+# Optional explicit workload -> trace mapping (relative paths resolve against trace_root).
+traces: {}
+#  429.mcf-217B: 429.mcf-217B.champsimtrace.xz
+
+make_jobs: 8                        # make -j for builds
+workers: 2                          # default simulation workers
+# output_dir: .prefetchlab          # optional; relative to repo root
+
+# Optional: copy results + reports here after run/report (e.g. a Windows folder).
+# export_dir: "/mnt/d/some folder/experiments"
+
+# Git publication (used only if a plan enables git.auto_commit / auto_push).
+# git:
+#   remote: fork                 # required for push; never origin (upstream)
+#   branch: prefetchlab-results
+#   max_file_mb: 5

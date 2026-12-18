@@ -1,0 +1,33 @@
+experiment:
+  id: SMOKE
+  name: smoke
+  description: Pipeline sanity check (4 jobs)
+
+simulation:
+  warmup: 1000000
+  simulation: 5000000
+  cores: 1
+
+# Always quote prefetcher names: bare no is a YAML boolean.
+prefetchers:
+  - "no"
+  - "bop"
+
+workloads:
+  - "410.bwaves-945B"
+  - "429.mcf-217B"
+
+execution:
+  workers: 2
+  retry: 1
+  resume: true
+  budget_hours: 1
+
+report:
+  markdown: true
+  html: true
+  plots: true
+
+git:
+  auto_commit: false
+  auto_push: false

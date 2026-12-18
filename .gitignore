@@ -30,3 +30,7 @@ compile_commands.json
 
 .vscode/
 **/.DS_Store
+
+# PrefetchLab local state
+.prefetchlab/
+lab.local.yaml
