@@ -10,12 +10,15 @@ Shutdown semantics:
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
 import shutil
 import signal
+import sqlite3
 import subprocess
+import threading
 import time
 from pathlib import Path
 
@@ -127,6 +130,52 @@ def eta_seconds(queue: sq.Queue, experiment: str, workers: int) -> float | None:
     return total / max(1, workers)
 
 
+class RunnerBusy(RuntimeError):
+    """Another live runner owns the experiment."""
+
+
+def _raise_interrupt(*_):
+    raise KeyboardInterrupt
+
+
+@contextlib.contextmanager
+def experiment_lock(queue: sq.Queue, experiment: str, heartbeat_s: float = 10.0):
+    """Exclusive right to change an experiment, from before the first queue change until
+    post-processing is finished. Yields the runner_id; raises RunnerBusy if taken.
+
+    A thread keeps the heartbeat fresh while the main thread builds or writes reports.
+    Outside Runner.run (which has its own handlers) SIGTERM/SIGHUP unwind like Ctrl+C, so
+    the lock and build.lock are released."""
+    main = threading.current_thread() is threading.main_thread()
+    old = {s: signal.signal(s, _raise_interrupt) for s in (signal.SIGTERM, signal.SIGHUP)} if main else {}
+    runner_id, stop, beat = None, threading.Event(), None
+
+    def keep_alive():
+        db = sqlite3.connect(str(queue.path), timeout=30, isolation_level=None)
+        try:
+            while not stop.wait(heartbeat_s):
+                with contextlib.suppress(sqlite3.Error):  # e.g. busy: next beat retries
+                    db.execute("UPDATE runners SET heartbeat=? WHERE runner_id=?", (time.time(), runner_id))
+        finally:
+            db.close()
+
+    try:
+        runner_id = queue.acquire_runner(experiment)
+        if runner_id is None:
+            raise RunnerBusy(f"another live runner is already executing {experiment}")
+        beat = threading.Thread(target=keep_alive, daemon=True)
+        beat.start()
+        yield runner_id
+    finally:
+        stop.set()
+        if beat is not None:
+            beat.join()
+        if runner_id is not None:
+            queue.release_runner(runner_id)
+        for s, handler in old.items():
+            signal.signal(s, handler)
+
+
 class Runner:
     def __init__(self, queue: sq.Queue, experiment: str, out_root: Path, workers: int = 2,
                  budget_s: float | None = None, drain_margin_s: float | None = None,
@@ -227,10 +276,11 @@ class Runner:
         return remaining > self.drain_margin_s
 
     # -- main loop ------------------------------------------------------------
-    def run(self) -> dict:
-        runner_id = self.q.acquire_runner(self.exp)
+    def run(self, runner_id: str | None = None) -> dict:
+        """`runner_id`: lock already held by the caller (experiment_lock); else taken here."""
         if runner_id is None:
-            raise RuntimeError(f"another live runner is already executing {self.exp}")
+            with experiment_lock(self.q, self.exp) as runner_id:
+                return self.run(runner_id)
         old_int = signal.signal(signal.SIGINT, self._on_sigint)
         old_term = signal.signal(signal.SIGTERM, self._on_sigterm)
         # Closing the terminal/launcher window sends SIGHUP: treat as hard stop so child
@@ -273,7 +323,6 @@ class Runner:
         finally:
             if self.running:
                 self._kill_all("runner exiting")
-            self.q.release_runner(runner_id)
             signal.signal(signal.SIGINT, old_int)
             signal.signal(signal.SIGTERM, old_term)
             signal.signal(signal.SIGHUP, old_hup)

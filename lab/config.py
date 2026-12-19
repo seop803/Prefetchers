@@ -31,6 +31,9 @@ KNOWN_WORKLOADS = (
     "471.omnetpp-188B",
 )
 
+# validation.required_metrics names (L2C prefetch counters, stored as `l2c_<name>`).
+PREFETCH_METRICS = ("pf_requested", "pf_issued", "pf_useful", "pf_useless", "pf_late")
+
 TRACE_EXTENSIONS = (".champsimtrace.xz", ".champsimtrace.gz", ".champsimtrace")
 
 
@@ -115,6 +118,7 @@ class Plan:
     budget_hours: float | None = None
     report: dict = field(default_factory=dict)
     git: dict = field(default_factory=dict)
+    validation: dict = field(default_factory=dict)   # see parse_validation
     source: Path | None = None
 
     def modules(self) -> list[str]:
@@ -123,6 +127,28 @@ class Plan:
     def jobs(self) -> list[Job]:
         return [Job(p, PREFETCHER_ALIASES[p], w)
                 for p, w in itertools.product(self.prefetchers, self.workloads)]
+
+
+def parse_validation(data) -> dict:
+    """Normalized `validation:` section. Defaults (no section) are the lenient rules used
+    for historical logs: a missing pf_late or an unusable baseline is only a warning.
+
+    required_metrics: counters whose absence is an error.
+    require_baseline: strict comparison; a missing, invalid or incompatible baseline is an
+                      error and the comparison is excluded (speedup/coverage NA)."""
+    data = {} if data is None else data
+    if not isinstance(data, dict):
+        raise ConfigError("validation must be a mapping")
+    unknown = set(data) - {"required_metrics", "require_baseline"}
+    if unknown:
+        raise ConfigError(f"validation: unknown key(s) {', '.join(sorted(map(str, unknown)))}")
+    metrics = data.get("required_metrics") or []
+    if metrics:
+        metrics = _unique_list(metrics, "validation.required_metrics", PREFETCH_METRICS)
+    strict = data.get("require_baseline", False)
+    if not isinstance(strict, bool):
+        raise ConfigError(f"validation.require_baseline must be true or false, got {strict!r}")
+    return {"required_metrics": metrics, "require_baseline": strict}
 
 
 def parse_plan(data: dict, source: Path | None = None) -> Plan:
@@ -144,6 +170,12 @@ def parse_plan(data: dict, source: Path | None = None) -> Plan:
         if not isinstance(data.get(key, {}) or {}, dict):
             raise ConfigError(f"{key} must be a mapping")
 
+    prefetchers = _unique_list(data.get("prefetchers"), "prefetchers",
+                               tuple(PREFETCHER_ALIASES), _prefetcher_name)
+    validation = parse_validation(data.get("validation"))
+    if validation["require_baseline"] and "no" not in prefetchers:
+        raise ConfigError('validation.require_baseline needs the "no" prefetcher in the plan')
+
     return Plan(
         id=str(exp["id"]),
         name=str(exp.get("name", "")),
@@ -151,8 +183,7 @@ def parse_plan(data: dict, source: Path | None = None) -> Plan:
         warmup=_non_negative_int(sim.get("warmup"), "simulation.warmup"),
         simulation=_positive_int(sim.get("simulation"), "simulation.simulation"),
         cores=cores,
-        prefetchers=_unique_list(data.get("prefetchers"), "prefetchers",
-                                 tuple(PREFETCHER_ALIASES), _prefetcher_name),
+        prefetchers=prefetchers,
         workloads=_unique_list(data.get("workloads"), "workloads", KNOWN_WORKLOADS,
                                lambda v: v.strip() if isinstance(v, str) else v),
         workers=_positive_int(exe.get("workers", 2), "execution.workers"),
@@ -161,6 +192,7 @@ def parse_plan(data: dict, source: Path | None = None) -> Plan:
         budget_hours=budget,
         report=data.get("report") or {},
         git=data.get("git") or {},
+        validation=validation,
         source=source,
     )
 

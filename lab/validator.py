@@ -46,7 +46,8 @@ METRIC_DEFINITIONS = {
     "<level>_coverage": "(baseline_demand_miss - demand_miss) / baseline_demand_miss; may be negative",
     "dram_reads / dram_writes": "RQ / WQ row-buffer hits + misses",
     "baseline match": "prefetcher 'no', same experiment, workload, trace fingerprint, warmup, "
-                      "simulation, params",
+                      "simulation, params; with validation.require_baseline also the same common "
+                      "simulator source and architecture config (L2C prefetcher may differ)",
 }
 
 
@@ -83,14 +84,15 @@ def derive(c: dict, base: dict | None) -> dict:
     return m
 
 
-def check_counters(job: dict, c: dict, mismatches: list[str]) -> list[dict]:
-    """Per-job checks independent of the baseline."""
+def check_counters(job: dict, c: dict, mismatches: list[str], required_metrics=()) -> list[dict]:
+    """Per-job checks independent of the baseline. `required_metrics`: plan validation names."""
     issues = []
 
     def add(level, code, msg):
         issues.append({"job_id": job["job_id"], "level": level, "code": code, "message": msg})
 
-    for k in P.REQUIRED:
+    required = {f"l2c_{m}" for m in required_metrics}
+    for k in (*P.REQUIRED, *sorted(required - {*P.REQUIRED, "l2c_pf_late"})):
         if c.get(k) is None:
             add("error", "MISSING_COUNTER", f"required counter {k} not found")
     for mm in mismatches:
@@ -105,9 +107,12 @@ def check_counters(job: dict, c: dict, mismatches: list[str]) -> list[dict]:
         add("error", "ZERO_CYCLES", "ROI cycles = 0")
     useful, issued, late = c.get("l2c_pf_useful"), c.get("l2c_pf_issued"), c.get("l2c_pf_late")
     if late is None:
-        add("warning", "PF_LATE_MISSING", "l2c pf_late not reported; timeliness NA")
+        add("error" if "l2c_pf_late" in required else "warning", "PF_LATE_MISSING",
+            "l2c pf_late not reported; timeliness NA")
     elif useful is not None and late > useful:
         add("error", "PF_LATE_GT_USEFUL", f"pf_late {late} > pf_useful {useful}")
+    elif useful == 0 and job.get("prefetcher") != "no":
+        add("info", "TIMELINESS_ZERO_USEFUL", "pf_late reported but pf_useful = 0; timeliness NA")
     if useful is not None and issued is not None and useful > issued:
         add("warning", "ROI_BOUNDARY", f"pf_useful {useful} > pf_issued {issued}: prefetches issued "
             "during warmup were used in ROI; accuracy may exceed 1")
@@ -121,10 +126,36 @@ def baseline_key(job: dict) -> tuple:
             json.dumps(job.get("params") or {}, sort_keys=True))
 
 
-def analyze(jobs: list[dict], source_fps: dict | None = None) -> tuple[list[dict], list[dict]]:
+def baseline_mismatch(build, base_build, strict: bool) -> str | None:
+    """Why two builds are not comparable, or None. A build is a dict with source_fingerprint,
+    common_source_fingerprint and architecture_sha256 (a plain string = source_fingerprint).
+    Differences limited to the L2C prefetcher choice/module are allowed; builds that predate
+    common_source_fingerprint are comparable only if their full source is identical."""
+    a, b = ({"source_fingerprint": x} if isinstance(x, str) else x or {} for x in (build, base_build))
+
+    def pair(key):
+        return a.get(key), b.get(key)
+
+    (sa, sb), (ca, cb) = pair("source_fingerprint"), pair("common_source_fingerprint")
+    if sa is None or sb is None or sa != sb:
+        if ca is None or cb is None:
+            return "baseline build source fingerprint differs or unknown"
+        if ca != cb:
+            return "common simulator source differs from the baseline build"
+    aa, ab = pair("architecture_sha256")
+    if aa is not None and ab is not None:
+        return None if aa == ab else "architecture configuration differs from the baseline build"
+    return "architecture configuration of the builds unknown" if strict else None
+
+
+def analyze(jobs: list[dict], source_fps: dict | None = None,
+            rules: dict | None = None) -> tuple[list[dict], list[dict]]:
     """jobs: dicts with meta (job_id, prefetcher, module, workload, status, warmup, simulation,
-    params, trace_fp, build_hash, job_key, duration, out_dir). Returns (rows, issues)."""
-    source_fps = source_fps or {}
+    params, trace_fp, build_hash, job_key, duration, out_dir). source_fps: build_hash -> build info
+    (see baseline_mismatch). rules: config.parse_validation result. Returns (rows, issues)."""
+    source_fps, rules = source_fps or {}, rules or {}
+    strict = bool(rules.get("require_baseline"))
+    base_level = "error" if strict else "warning"
     issues: list[dict] = []
     parsed = {}
     for job in jobs:
@@ -140,7 +171,7 @@ def analyze(jobs: list[dict], source_fps: dict | None = None) -> tuple[list[dict
             issues.append({"job_id": jid, "level": "error", "code": "PARSE_ERROR", "message": str(e)})
             parsed[jid] = ({}, [])
             continue
-        own = check_counters(job, c, mm)
+        own = check_counters(job, c, mm, rules.get("required_metrics") or ())
         issues += own
         parsed[jid] = (c, own)
 
@@ -157,17 +188,22 @@ def analyze(jobs: list[dict], source_fps: dict | None = None) -> tuple[list[dict
         base_ok = base_job is not None and ok(base_job)
         if job.get("status") == "DONE":
             if base_job is None:
-                issues.append({"job_id": jid, "level": "warning", "code": "BASELINE_MISSING",
+                issues.append({"job_id": jid, "level": base_level, "code": "BASELINE_MISSING",
                                "message": "no matching no-prefetch job; speedup/coverage NA"})
             elif not base_ok:
-                issues.append({"job_id": jid, "level": "warning", "code": "BASELINE_INVALID",
+                issues.append({"job_id": jid, "level": base_level, "code": "BASELINE_INVALID",
                                "message": f"baseline {base_job['job_id']} not DONE or has errors; "
                                           "speedup/coverage NA"})
             elif base_job is not job:
-                a, b = source_fps.get(job.get("build_hash")), source_fps.get(base_job.get("build_hash"))
-                if a is None or b is None or a != b:
+                why = baseline_mismatch(source_fps.get(job.get("build_hash")),
+                                        source_fps.get(base_job.get("build_hash")), strict)
+                if why and strict:
+                    base_ok = False  # excluded: included=0, speedup/coverage NA
+                    issues.append({"job_id": jid, "level": "error", "code": "BASELINE_INCOMPATIBLE",
+                                   "message": f"{why}; comparison excluded, speedup/coverage NA"})
+                elif why:
                     issues.append({"job_id": jid, "level": "warning", "code": "BASELINE_SOURCE",
-                                   "message": "baseline build source fingerprint differs or unknown"})
+                                   "message": why})
         m = derive(c, parsed[base_job["job_id"]][0] if base_ok else None)
         for lv in ("l1d", "l2c"):
             if m[f"{lv}_coverage"] is not None and m[f"{lv}_coverage"] < 0:
@@ -208,12 +244,15 @@ def write_csv(rows: list[dict], path: Path):
             w.writerow({k: _cell(r.get(k)) for k in CSV_COLUMNS})
 
 
-def validation_doc(experiment: str, rows, issues) -> dict:
+def validation_doc(experiment: str, rows, issues, run_id: str | None = None) -> dict:
+    """run_id identifies the pipeline run that produced the document, so a file left by an
+    earlier run is never mistaken for the current result (None for a manual collect)."""
     counts = {lv: sum(i["level"] == lv for i in issues) for lv in ("error", "warning", "info", "incomplete")}
     return {
         "experiment": experiment,
+        "run_id": run_id,
         "generated": _dt.datetime.now().astimezone().isoformat(timespec="seconds"),
-        "complete": all(r["status"] == "DONE" for r in rows),
+        "complete": bool(rows) and all(r["status"] == "DONE" for r in rows),
         "jobs": len(rows), "included": sum(bool(r["included"]) for r in rows),
         "counts": counts, "issues": issues,
     }

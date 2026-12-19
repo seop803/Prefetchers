@@ -1,8 +1,8 @@
 # PrefetchLab research state
 
 ## Current phase
-Phase 6 (integration/E2E verification) — COMPLETE (2026-12-18).
-Tests: 80 OK (`python3 -m unittest discover -s tests/prefetchlab -t .`).
+Code review fixes after Phase 6 — COMPLETE (2026-12-19).
+Tests: 104 OK (`python3 -m unittest discover -s tests/prefetchlab -t .`).
 Usage guide: `research/prefetchlab_guide.md`.
 
 ## Modules (lab/)
@@ -63,7 +63,8 @@ Export (user request)
 Launcher + Git (P5)
 - `lab.py weekend --plan P --workers 2 --budget 36h`: doctor -> run (auto-resume) ->
   collect/validate -> report -> export -> publish only if plan git.auto_commit -> status.
-  Exit: 0 complete, 1 failed jobs, 2 doctor/config, 3 runner active, 4 incomplete.
+  Exit: 0 complete, 1 failed jobs, 2 doctor/config, 3 runner active, 4 incomplete,
+  5 validation/post-processing failed, 6 publish failed/blocked.
 - `run_weekend.bat`: CRLF; edit WSL_DISTRO/REPO/PLAN/BUDGET/WORKERS; args [plan budget
   workers]; uses `wsl.exe --exec bash -lc` (plain `wsl cmd` expands $VARS in an outer
   shell). Log `.prefetchlab/logs/weekend-<ts>.log` (tee) copied to `<export_dir>/logs/`.
@@ -115,6 +116,28 @@ Phase 6 (2026-12-18)
   selects ok / fail_once / fail_always / sleep. Real smoke verified in isolation with
   `--local` (output_dir /tmp/plreal/out) + `collect --out` (no repo results touched).
 
+Code review fixes (2026-12-19; tests/prefetchlab/test_pipeline_status.py)
+- Final state (`lab.py _judge`): DONE alone is never COMPLETE. Needs >=1 target job, all
+  selected jobs DONE, a validation.json of this run (`run_id`), 0 errors in the selected
+  jobs, report + export OK. Report is still written with validation errors (lists them).
+  Auto-publish only if post-processing passed with 0 errors in the whole experiment.
+  run/resume/retry: 5 on post-processing failure, judged on the selection; still 0 when
+  stopped with jobs left. DONE simulations are kept in every case.
+- Lock: `runner.experiment_lock` taken before build/register, held through publish;
+  heartbeat thread covers long builds; SIGTERM/SIGHUP outside Runner.run unwind like
+  Ctrl+C. Busy -> exit 3, queue untouched. `clear` takes the same lock.
+- Plan `validation: {required_metrics, require_baseline}` (EXP-001 only; default lenient
+  for historical logs). Required counter missing = error; pf_useful=0 with pf_late present
+  = info TIMELINESS_ZERO_USEFUL.
+- require_baseline = strict: missing/invalid baseline = error; BASELINE_INCOMPATIBLE if
+  common source (`common_source_fingerprint` in build metadata: all but the L2C prefetcher
+  module) or architecture (builds/<hash>/config.json minus L2C.prefetcher, executable_name)
+  differs or is unknown -> included=0, speedup/coverage NA. Older builds without the
+  common fingerprint need an identical full source fingerprint. Build hashes unchanged.
+- BAT/GUI show codes 5/6; GUI command keeps the weekend exit code and logs `[exit] code N`.
+- Verified: real SMOKE data passes strict rules (read-only); BAT and GUI command return
+  0/2/5/6/99 resp. 5 on Windows with a fake lab.py. No real simulation was run.
+
 ## Verified in Phase 6 (2026-12-18)
 - Fake E2E (3 pf x 3 wl): doctor, plan, config copies differ only in L2C.prefetcher +
   executable_name, original config unchanged; build cache reuse + source-edit rebuild;
@@ -140,7 +163,10 @@ Phase 6 (2026-12-18)
 ## Known issues
 - Hard deadline / Ctrl+C / weekend full run exercised only with the fake simulator.
 - `run`/`resume` exit 0 when stopped with jobs left (only weekend returns 4);
-  `validate` exit 0 when INCOMPLETE (errors only -> 1); weekend exit 0 even if publish fails.
+  `validate` exit 0 when INCOMPLETE (errors only -> 1).
+- `resume`/`retry` use the plan stored in the DB. EXP-001 was registered before its
+  `validation:` section: start it once via weekend/run (--plan) to apply the strict rules.
+- Manual `collect`/`report`/`publish` take no lock and manual publish is not gated.
 - run_weekend.bat: a plan path containing `'` breaks the bash quoting.
 - Report only seen on SMOKE (no+bop) and synthetic data.
 - Stale `build.lock` after a hard kill must be removed manually.

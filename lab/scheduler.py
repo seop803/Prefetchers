@@ -17,6 +17,7 @@ import socket
 import sqlite3
 import statistics
 import time
+import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -125,6 +126,7 @@ def kill_orphan(pid: int, exe: str, grace_s: float = 5.0) -> bool:
 
 class Queue:
     def __init__(self, db_path: Path):
+        self.path = db_path
         db_path.parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(str(db_path), timeout=30, isolation_level=None)
         self.db.row_factory = sqlite3.Row
@@ -192,7 +194,7 @@ class Queue:
 
     def acquire_runner(self, experiment: str) -> str | None:
         """Register a runner; None if another live runner owns the experiment."""
-        rid = f"{socket.gethostname()}:{os.getpid()}:{int(time.time() * 1000)}"
+        rid = f"{socket.gethostname()}:{os.getpid()}:{int(time.time() * 1000)}:{uuid.uuid4().hex[:8]}"
         with self._tx():
             for row in self.db.execute("SELECT * FROM runners WHERE experiment=?", (experiment,)).fetchall():
                 if self.runner_alive(row):
@@ -292,9 +294,9 @@ class Queue:
         return [r["out_dir"] for r in rows if r["out_dir"]]
 
     def delete_experiment(self, experiment: str) -> int:
+        """Caller must hold the runner lock; the lock row itself is released by its owner."""
         with self._tx():
             n = self.db.execute("DELETE FROM jobs WHERE experiment=?", (experiment,)).rowcount
-            self.db.execute("DELETE FROM runners WHERE experiment=?", (experiment,))
             self.db.execute("DELETE FROM experiments WHERE id=?", (experiment,))
         return n
 

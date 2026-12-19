@@ -44,11 +44,13 @@ to `export_dir` -> publish only if the plan enables `git.auto_commit` -> final s
 
 | Code | Meaning |
 |---|---|
-| 0 | COMPLETE: all jobs DONE, report generated |
+| 0 | COMPLETE: all selected jobs DONE, validated without errors, report/export written |
 | 1 | Finished, some jobs FAILED (`lab.py retry --experiment ID`) |
 | 2 | Aborted by doctor or configuration error |
 | 3 | Another runner is active for this experiment |
-| 4 | INCOMPLETE: budget or Ctrl+C stop; run the launcher again to resume |
+| 4 | INCOMPLETE: budget or Ctrl+C stop (run the launcher again to resume), or no target jobs |
+| 5 | Simulations DONE, but validation/collect/report/export failed; results kept, see log |
+| 6 | Validated, but publish failed or was blocked |
 | 10/11 | WSL missing / repository path not found |
 
 Logs: `.prefetchlab/logs/weekend-<timestamp>.log` in WSL, copied to

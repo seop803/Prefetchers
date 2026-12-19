@@ -31,6 +31,14 @@ execution:
   resume: true
   budget_hours: 36
 
+# Strict rules: missing counters and unusable baselines are validation errors.
+validation:
+  required_metrics:
+    - pf_issued
+    - pf_useful
+    - pf_late
+  require_baseline: true
+
 report:
   markdown: true
   html: true

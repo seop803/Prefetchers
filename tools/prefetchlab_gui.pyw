@@ -7,6 +7,7 @@ does NOT stop simulations; reopening it reattaches (status comes from `lab.py st
 import json
 import os
 import queue
+import re
 import subprocess
 import threading
 import time
@@ -38,6 +39,13 @@ STATUS = {  # status: (background, foreground)
     "PENDING": ("#F0F2F6", "#7A8291"), None: ("#FAFBFC", "#C2C7D0"),
 }
 
+RESULTS = {  # exit code of `lab.py weekend`: (pill text, STATUS colour key)
+    0: ("COMPLETE", "DONE"), 1: ("FAILED JOBS", "FAILED"), 2: ("ABORTED: CONFIG", "FAILED"),
+    3: ("NOT STARTED: RUNNER ACTIVE", "FAILED"), 4: ("INCOMPLETE", "INTERRUPTED"),
+    5: ("VALIDATION / POST-PROCESSING FAILED", "FAILED"), 6: ("PUBLISH FAILED", "FAILED"),
+}
+EXIT_RE = re.compile(r"^\[exit\] code (\d+)$")
+
 
 def font(size=10, weight="normal"):
     return (FONT, size, weight)
@@ -65,6 +73,25 @@ def last_json(out: str):
 
 def sh_quote(s: str) -> str:
     return "'" + s.replace("'", "'\\''") + "'"
+
+
+def run_script(args, log: str) -> str:
+    """Background command: exits with the weekend exit code (not that of archive-log) and
+    records it in the log, so a reopened GUI can read it too."""
+    return ("mkdir -p .prefetchlab/logs; python3 -u lab.py weekend " + " ".join(sh_quote(a) for a in args)
+            + f" > {log} 2>&1; rc=$?; echo '[exit] code '$rc >> {log}; "
+            f"python3 lab.py archive-log --file {log} >> {log} 2>&1; exit $rc")
+
+
+def line_tag(line: str):
+    """Log colour: result lines by their state, other lines by error keywords."""
+    if m := EXIT_RE.match(line):
+        return "good" if m.group(1) == "0" else "bad"
+    if line.startswith("=== ") and " | done " in line:
+        return "good" if ": COMPLETE |" in line else "bad"
+    if any(k in line for k in ("FAILED", "INCOMPLETE", "error", "ERROR", "[!!]", "ABORTED", "[post]", "blocked")):
+        return "bad"
+    return "good" if "COMPLETE" in line or line.startswith("=== ") else None
 
 
 def to_windows_path(p: str) -> str:
@@ -256,6 +283,8 @@ class App(tk.Tk):
         self.pf_chips, self.wl_chips = {}, {}
         self.cells = {}
         self.log_path, self.log_pos = None, 0
+        self.proc = None              # background run started by this window
+        self.result = None            # (experiment, exit code) of the last finished run
         self.polling = False
         self.stale_note = None
         self.ui_q = queue.Queue()
@@ -568,8 +597,18 @@ class App(tk.Tk):
         self.reset_btn.set_enabled(known and not running)
         if running:
             self.pill.configure(text="●  RUNNING", bg=STATUS["RUNNING"][0], fg=STATUS["RUNNING"][1])
+        elif self.result and self.result[0] == self.exp_id:
+            text, key = RESULTS.get(self.result[1], (f"FAILED (exit {self.result[1]})", "FAILED"))
+            self.pill.configure(text=f"●  {text}", bg=STATUS[key][0], fg=STATUS[key][1])
         else:
             self.pill.configure(text="●  IDLE", bg="#EEF0F4", fg=MUTED)
+
+    def _run_finished(self, exp, rc):
+        if self.result == (exp, rc):
+            return
+        self.result = (exp, rc)
+        self._log(f"{exp} finished: {RESULTS.get(rc, ('FAILED',))[0]} (exit code {rc})", "gui" if rc == 0 else "bad")
+        self._poll()
 
     def _monitor(self, exp_id):
         self.exp_id = exp_id
@@ -614,16 +653,15 @@ class App(tk.Tk):
                 "The run continues even if this window is closed."):
             return
         log = f".prefetchlab/logs/weekend-{time.strftime('%Y%m%d-%H%M%S')}.log"
-        script = (f"mkdir -p .prefetchlab/logs; python3 -u lab.py weekend "
-                  + " ".join(sh_quote(a) for a in args)
-                  + f" > {log} 2>&1; python3 lab.py archive-log --file {log} >> {log} 2>&1")
         try:
-            subprocess.Popen(["wsl.exe", "-d", WSL_DISTRO, "--cd", REPO, "--exec", "bash", "-lc", script],
-                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                             creationflags=DETACHED | NO_WINDOW)
+            proc = subprocess.Popen(["wsl.exe", "-d", WSL_DISTRO, "--cd", REPO, "--exec", "bash", "-lc",
+                                     run_script(args, log)],
+                                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                    creationflags=DETACHED | NO_WINDOW)
         except OSError as e:
             messagebox.showerror("PrefetchLab", f"Failed to start WSL:\n{e}")
             return
+        self.proc, self.result = (exp, proc), None
         if exp not in self.exp_cb["values"]:
             self.exp_cb["values"] = list(self.exp_cb["values"]) + [exp]
         self._monitor(exp)
@@ -757,6 +795,7 @@ class App(tk.Tk):
             return
         if logs:
             self.log_path, self.log_pos = d / logs[-1], 0
+            self.result = None
             self.log_name.configure(text=logs[-1])
             self._clear_log()
 
@@ -766,14 +805,17 @@ class App(tk.Tk):
                 with open(self.log_path, "rb") as f:
                     f.seek(self.log_pos)
                     data = f.read(1 << 20)
-                    self.log_pos = f.tell()
-                if data:
-                    for line in data.decode("utf-8", errors="replace").splitlines():
-                        tag = ("bad" if any(k in line for k in ("FAILED", "error", "ERROR", "[!!]", "ABORTED"))
-                               else "good" if "COMPLETE" in line or line.startswith("=== ") else None)
-                        self._log(line, tag, prefix=False)
+                data = data[:data.rfind(b"\n") + 1] or data  # keep a half-written last line for later
+                self.log_pos += len(data)
+                for line in data.decode("utf-8", errors="replace").splitlines():
+                    self._log(line, line_tag(line), prefix=False)
+                    if m := EXIT_RE.match(line):
+                        self._run_finished(self.exp_id, int(m.group(1)))
             except OSError:
                 pass
+        if self.proc and self.proc[1].poll() is not None:  # also covers WSL dying before the log line
+            (exp, proc), self.proc = self.proc, None
+            self._run_finished(exp, proc.returncode)
         self.after(1500, self._tail_log)
 
     # ------------------------------------------------------------------ plumbing

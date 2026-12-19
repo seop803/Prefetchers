@@ -13,6 +13,10 @@ from lab.config import (KNOWN_WORKLOADS, PREFETCHER_ALIASES, REPO_ROOT, ConfigEr
                         load_local, load_plan, normalize_path)
 
 
+# Final states of a run (exit codes of `weekend`; shown by run_weekend.bat and the GUI).
+RC_COMPLETE, RC_FAILED_JOBS, RC_CONFIG, RC_BUSY, RC_INCOMPLETE, RC_POST, RC_PUBLISH = range(7)
+
+
 def _status(ok: bool, msg: str, hint: str = "") -> bool:
     print(f"[{'OK' if ok else '!!'}] {msg}" + (f"\n      -> {hint}" if hint and not ok else ""))
     return ok
@@ -217,53 +221,178 @@ def _only(pfs, wls):
     return lambda r: (pfs is None or r["prefetcher"] in pfs) and (wls is None or r["workload"] in wls)
 
 
-def _execute(args, local, plan, plan_path: str, raw: dict, queue, reset_failed=False) -> int:
+def _execute(args, local, queue, experiment: str, load, reset_failed=False, publish=False) -> dict:
+    """Run an experiment end to end while holding its runner lock: build, queue update,
+    simulations, post-processing and (optional) publish. `load()` -> (plan, plan_path, raw)
+    is called under the lock. Returns the outcome dict completed by _judge()."""
+    from lab.runner import RunnerBusy, experiment_lock
+    out = {"experiment": experiment, "counts": {}, "post": None, "publish": None,
+           "interrupted": False, "no_post": args.no_post}
+    try:
+        with experiment_lock(queue, experiment) as runner_id:
+            plan, plan_path, raw = load()
+            selected = _simulate(args, local, plan, plan_path, raw, queue, runner_id, reset_failed, out)
+            if out["counts"]["DONE"] and not args.no_post:
+                out["post"] = _post_process(args, experiment, selected)
+            if publish:
+                out["publish"] = _auto_publish(args, experiment, out["post"])
+    except RunnerBusy as e:
+        print(f"error: {e}; nothing was changed")
+        return {**out, "state": "NOT STARTED (another runner is active)", "rc": RC_BUSY}
+    except KeyboardInterrupt:
+        print("\ninterrupted; runner lock released")
+        out["interrupted"] = True
+    return _judge(out)
+
+
+def _simulate(args, local, plan, plan_path, raw, queue, runner_id, reset_failed, out) -> set[str]:
+    """Build, register and run. Fills out["counts"] for the selected jobs; returns their ids."""
     from lab.builder import Builder
     from lab.runner import Runner, fmt_s, parse_duration, prepare_jobs
     pfs, wls = _selection(args, plan)
-    if pfs is not None or wls is not None:
+    only = _only(pfs, wls)
+    if only:
         print(f"partial run: prefetchers={','.join(p for p in plan.prefetchers if pfs is None or p in pfs)} "
               f"workloads={','.join(w for w in plan.workloads if wls is None or w in wls)}")
-    specs = prepare_jobs(plan, local, Builder(local), build=not args.no_build, build_only=pfs)
-    reg = queue.register(plan.id, plan_path, raw, specs, max_attempts=1 + plan.retry)
-    if reset_failed:
-        print(f"retry: {queue.reset_failed(plan.id)} FAILED job(s) reset to PENDING")
+    # Validate options before touching the queue.
     workers = args.workers or plan.workers
     budget = args.budget if args.budget is not None else plan.budget_hours
     budget_s = parse_duration(budget) if budget is not None else None
     margin = parse_duration(args.drain_margin) if args.drain_margin else None
+    specs = prepare_jobs(plan, local, Builder(local), build=not args.no_build, build_only=pfs)
+    reg = queue.register(plan.id, plan_path, raw, specs, max_attempts=1 + plan.retry)
+    if reset_failed:
+        print(f"retry: {queue.reset_failed(plan.id)} FAILED job(s) reset to PENDING")
     c = queue.counts(plan.id)
     print(f"{plan.id}: {reg['total']} jobs ({reg['new']} new) | done {c['DONE']}, "
           f"to run {c['PENDING'] + c['INTERRUPTED']}, failed {c['FAILED']} | workers={workers} "
           f"budget={fmt_s(budget_s) if budget_s else 'none'}")
-    runner = Runner(queue, plan.id, local.output_dir / "raw", workers=workers,
-                    budget_s=budget_s, drain_margin_s=margin, only=_only(pfs, wls))
-    try:
-        res = runner.run()
-    except RuntimeError as e:
-        print(f"error: {e}")
-        return 3
-    print(f"finished: done {res['DONE']}, failed {res['FAILED']}, interrupted {res['INTERRUPTED']}, "
-          f"pending {res['PENDING']}" + (f" (stopped: {res['drain_reason']})" if res["drain_reason"] else ""))
-    if res["PENDING"] or res["INTERRUPTED"]:
+    res = Runner(queue, plan.id, local.output_dir / "raw", workers=workers, budget_s=budget_s,
+                 drain_margin_s=margin, only=only).run(runner_id)
+    jobs = [r for r in queue.jobs(plan.id) if only is None or only(r)]
+    c = {s: sum(r["status"] == s for r in jobs) for s in ("PENDING", "RUNNING", "DONE", "FAILED", "INTERRUPTED")}
+    out["counts"] = c
+    print(f"finished{' (selected jobs)' if only else ''}: done {c['DONE']}, failed {c['FAILED']}, "
+          f"interrupted {c['INTERRUPTED']}, pending {c['PENDING']}"
+          + (f" (stopped: {res['drain_reason']})" if res["drain_reason"] else ""))
+    if c["PENDING"] or c["INTERRUPTED"]:
         print(f"resume with: python3 lab.py resume --experiment {plan.id}")
-    if res["DONE"] and not args.no_post:
-        _post_process(args, plan.id)
-    return 0 if res["FAILED"] == 0 else 1
+    return {r["job_id"] for r in jobs}
 
 
-def _post_process(args, experiment: str) -> None:
-    """After a run: collect -> report -> export. Failures are reported, not raised."""
-    import argparse
+def _load_validation(experiment: str, run_id: str):
+    """validation.json written by this very run, else None. A file left by an earlier run
+    has another run_id and is never used as the current result."""
+    import json
+    path = REPO_ROOT / "research" / "results" / experiment / "validation.json"
+    try:
+        doc = json.loads(path.read_text())
+        found, _ = doc["run_id"], doc["counts"]["error"]
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        print(f"[post] no usable validation result at {path}: {type(e).__name__}: {e}")
+        return None
+    if found != run_id:
+        print(f"[post] {path} belongs to an earlier run; ignored")
+        return None
+    return doc
+
+
+def _post_process(args, experiment: str, selected: set[str]) -> dict:
+    """collect + validate -> report -> export. Simulation results are kept on failure, so
+    the failed step can be redone. Returns {failed: step or None, errors: validation errors
+    of the selected jobs (None = no result), errors_all: of the whole experiment}."""
+    import uuid
+    run_id = uuid.uuid4().hex
+    post = {"failed": None, "errors": None, "errors_all": None}
     ns = argparse.Namespace(local=args.local, experiment=experiment, out=None, results=None, dest=None,
-                            no_export=False)
-    print("== post-processing: collect, report, export ==")
-    for name, fn in (("collect", cmd_collect), ("report", cmd_report)):
+                            no_export=True, run_id=run_id)
+
+    def step(name, fn):
         try:
-            fn(ns)
-        except Exception as e:  # keep the run result; post-processing can be redone manually
-            print(f"[post] {name} failed: {e} (rerun: python3 lab.py {name} --experiment {experiment})")
-            return
+            rc = fn(ns)
+        except Exception as e:
+            print(f"[post] {name} failed: {type(e).__name__}: {e}")
+            return None
+        if rc:
+            print(f"[post] {name} returned {rc}")
+        return rc
+
+    def fail(name):
+        post["failed"] = name
+        print(f"[post] stopped at {name}; simulation results are kept "
+              f"(rerun: python3 lab.py {name} --experiment {experiment})")
+        return post
+
+    print("== post-processing: collect, validate, report, export ==")
+    rc = step("collect", cmd_collect)
+    if rc is None:
+        return fail("collect")
+    doc = _load_validation(experiment, run_id)
+    if doc is None:
+        return fail("validate")
+    post["errors_all"] = doc["counts"]["error"]
+    post["errors"] = sum(i["level"] == "error" and i["job_id"] in selected for i in doc["issues"])
+    if rc and not post["errors_all"]:  # nonzero for a reason other than validation errors
+        return fail("collect")
+    # With validation errors the report is still written: it lists them.
+    for name, fn in (("report", cmd_report), ("export", cmd_export)):
+        if step(name, fn) != 0:
+            return fail(name)
+    return post
+
+
+def _auto_publish(args, experiment: str, post: dict | None) -> str:
+    """Publish only validated results. Returns "ok", "failed" or "blocked"."""
+    print("--- publish (enabled in plan) ---")
+    if post is None or post["failed"] or post["errors_all"] != 0:
+        why = ("no post-processed results" if post is None else
+               f"{post['failed']} failed" if post["failed"] else f"{post['errors_all']} validation error(s)")
+        print(f"publish blocked: {why}")
+        return "blocked"
+    try:
+        rc = cmd_publish(argparse.Namespace(local=args.local, experiment=experiment, dry_run=False))
+    except Exception as e:
+        print(f"publish failed: {type(e).__name__}: {e} (local results are untouched)")
+        return "failed"
+    return "ok" if rc == 0 else "failed"
+
+
+def _judge(out: dict) -> dict:
+    """Final state + exit code. DONE simulations alone never mean COMPLETE."""
+    c, post = out["counts"], out["post"]
+    total = sum(c.values())
+    if out["interrupted"]:
+        state, rc = "INCOMPLETE (interrupted; run again to resume)", RC_INCOMPLETE
+    elif not total:
+        state, rc = "NO TARGET JOBS", RC_INCOMPLETE
+    elif c["FAILED"]:
+        state, rc = "FAILED JOBS", RC_FAILED_JOBS
+    elif c["DONE"] < total:
+        state, rc = "INCOMPLETE (run again to resume)", RC_INCOMPLETE
+    elif out["no_post"]:
+        state, rc = "SIMULATIONS DONE (not validated: --no-post)", RC_COMPLETE
+    elif post is None or post["errors"] is None:
+        state, rc = "VALIDATION FAILED (no validation result)", RC_POST
+    elif post["errors"]:
+        state, rc = "VALIDATION FAILED", RC_POST
+    elif post["failed"]:
+        state, rc = f"POST-PROCESSING FAILED ({post['failed']})", RC_POST
+    elif out["publish"] in ("failed", "blocked"):
+        state, rc = f"PUBLISH {out['publish'].upper()}", RC_PUBLISH
+    else:
+        state, rc = "COMPLETE", RC_COMPLETE
+    return {**out, "state": state, "rc": rc}
+
+
+def _run_rc(out: dict) -> int:
+    """Exit code of run/resume/retry. Unlike weekend, stopping with jobs left (budget,
+    drain) is not an error there, unless the finished jobs failed post-processing."""
+    if out["rc"] not in (RC_COMPLETE, RC_BUSY):
+        print(f"{out['experiment']}: {out['state']}")
+    if out["rc"] == RC_INCOMPLETE and not out["interrupted"] and sum(out["counts"].values()):
+        post = out["post"]
+        return RC_POST if post and (post["failed"] or post["errors"]) else 0
+    return out["rc"]
 
 
 def cmd_export(args) -> int:
@@ -279,13 +408,17 @@ def cmd_export(args) -> int:
     return 0
 
 
-def cmd_run(args) -> int:
+def _run_plan(args, publish=False) -> dict:
     plan, raw = _load_plan_raw(args)
     if plan.id != load_plan(args.plan).id:
         print(f"custom length: warmup {plan.warmup:,}, simulation {plan.simulation:,} "
               f"-> experiment {plan.id}")
     local = load_local(args.local)
-    return _execute(args, local, plan, str(args.plan), raw, _queue(local))
+    return _execute(args, local, _queue(local), plan.id, lambda: (plan, str(args.plan), raw), publish=publish)
+
+
+def cmd_run(args) -> int:
+    return _run_rc(_run_plan(args))
 
 
 def _from_db(args, reset_failed=False) -> int:
@@ -293,12 +426,17 @@ def _from_db(args, reset_failed=False) -> int:
     from lab.config import parse_plan
     local = load_local(args.local)
     queue = _queue(local)
-    row = queue.experiment(args.experiment)
-    if row is None:
+    if queue.experiment(args.experiment) is None:
         print(f"error: unknown experiment {args.experiment!r}; known: {', '.join(queue.experiments()) or 'none'}")
         return 2
-    raw = json.loads(row["plan_json"])
-    return _execute(args, local, parse_plan(raw), row["plan_path"], raw, queue, reset_failed)
+
+    def load():  # under the lock: another runner may have updated the plan until then
+        row = queue.experiment(args.experiment)
+        if row is None:
+            raise ConfigError(f"experiment {args.experiment!r} was removed")
+        raw = json.loads(row["plan_json"])
+        return parse_plan(raw), row["plan_path"], raw
+    return _run_rc(_execute(args, local, queue, args.experiment, load, reset_failed))
 
 
 def cmd_resume(args) -> int:
@@ -314,17 +452,17 @@ def _status_json(queue, exp: str) -> dict:
     import time
     from lab.runner import eta_seconds
     row = queue.experiment(exp)
-    if row is None:
-        return {"experiment": exp, "known": False}
+    r = queue.live_runner(exp)
+    runner = {"pid": r["pid"], "started": r["started"]} if r else None
+    if row is None:  # a runner may already be building before the first registration
+        return {"experiment": exp, "known": False, "runner": runner}
     plan = json.loads(row["plan_json"])
     workers = (plan.get("execution") or {}).get("workers", 2)
-    live = [dict(r) for r in queue.db.execute("SELECT * FROM runners WHERE experiment=?", (exp,))
-            if queue.runner_alive(r)]
     jobs = [{k: r[k] for k in ("job_id", "prefetcher", "workload", "status", "attempts",
                                 "max_attempts", "started_at", "duration", "error")}
             for r in queue.jobs(exp)]
     return {"experiment": exp, "known": True, "now": time.time(), "counts": queue.counts(exp),
-            "runner": {"pid": live[0]["pid"], "started": live[0]["started"]} if live else None,
+            "runner": runner,
             "eta_s": eta_seconds(queue, exp, workers), "workers": workers, "jobs": jobs}
 
 
@@ -377,6 +515,8 @@ def _analyze(args):
     """Load experiment jobs from the queue and run parsing + validation."""
     import json
     from lab import validator as V
+    from lab.builder import architecture_hash
+    from lab.config import parse_validation
     local = load_local(args.local)
     queue = _queue(local)
     exp = queue.experiment(args.experiment)
@@ -388,16 +528,20 @@ def _analyze(args):
         j = dict(r)
         j["params"] = json.loads(j["params"] or "{}")
         jobs.append(j)
-    source_fps, builds = {}, {}
+    infos, builds = {}, {}
     for j in jobs:
-        meta = local.output_dir / "builds" / j["build_hash"] / "metadata.json"
-        if j["build_hash"] not in source_fps and meta.is_file():
+        bdir = local.output_dir / "builds" / j["build_hash"]
+        meta, cfg = bdir / "metadata.json", bdir / "config.json"
+        if j["build_hash"] not in infos and meta.is_file():
             m = json.loads(meta.read_text())
-            source_fps[j["build_hash"]] = m.get("source_fingerprint")
+            infos[j["build_hash"]] = {
+                "source_fingerprint": m.get("source_fingerprint"),
+                "common_source_fingerprint": m.get("common_source_fingerprint"),
+                "architecture_sha256": architecture_hash(json.loads(cfg.read_text())) if cfg.is_file() else None}
             builds[j["prefetcher"]] = {k: m.get(k) for k in (
-                "build_hash", "module", "source_fingerprint", "config_sha256", "executable_sha256",
+                "build_hash", "module", "source_fingerprint", "common_source_fingerprint", "config_sha256", "executable_sha256",
                 "git", "compiler", "timestamp")}
-    rows, issues = V.analyze(jobs, source_fps)
+    rows, issues = V.analyze(jobs, infos, parse_validation(json.loads(exp["plan_json"]).get("validation")))
     return local, exp, jobs, builds, rows, issues
 
 
@@ -427,12 +571,14 @@ def cmd_collect(args) -> int:
     local, exp, jobs, builds, rows, issues = _analyze(args)
     out = Path(args.out) if args.out else REPO_ROOT / "research" / "results" / exp["id"]
     V.ensure_output_dir(out)
-    doc = V.validation_doc(exp["id"], rows, issues)
+    run_id = getattr(args, "run_id", None)  # set by the run pipeline
+    doc = V.validation_doc(exp["id"], rows, issues, run_id)
     V.write_csv(rows, out / "summary.csv")
     (out / "validation.json").write_text(json.dumps(doc, indent=2) + "\n")
     manifest = {
         "generator": V.GENERATOR,
         "experiment": exp["id"],
+        "run_id": run_id,
         "plan_path": exp["plan_path"],
         "plan": json.loads(exp["plan_json"]),
         "generated": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
@@ -498,7 +644,6 @@ def cmd_weekend(args) -> int:
     """Unattended pipeline used by run_weekend.bat: doctor -> run/resume -> collect ->
     validate -> report -> export -> (opt-in) publish -> final status."""
     import argparse as _ap
-    import json
     import time
     t0 = time.time()
     print(f"=== PrefetchLab weekend run: {args.plan} | workers {args.workers} | budget {args.budget} ===")
@@ -512,40 +657,26 @@ def cmd_weekend(args) -> int:
     existing = queue.experiment(plan.id) is not None
     queue.close()
     print(f"--- {'resume (existing experiment; DONE jobs are kept)' if existing else 'new experiment'}: {plan.id} ---")
-    pfs, wls = _selection(args, plan)
     ns = _ap.Namespace(local=args.local, plan=args.plan, workers=args.workers, budget=args.budget,
                        drain_margin=None, no_build=False, no_post=False,
                        prefetchers=args.prefetchers, workloads=args.workloads, no_baseline=args.no_baseline,
                        warmup=args.warmup, simulation=args.simulation)
-    rc = cmd_run(ns)
-
-    if plan.git.get("auto_commit"):
-        print("--- publish (enabled in plan) ---")
-        cmd_publish(_ap.Namespace(local=args.local, experiment=plan.id, dry_run=False))
-    else:
+    publish = bool(plan.git.get("auto_commit"))
+    out = _run_plan(ns, publish=publish)
+    if not publish:
         print("--- publish skipped (plan git.auto_commit is false) ---")
 
-    queue = _queue(local)
-    sel = _only(pfs, wls)
-    c = {s: 0 for s in ("PENDING", "RUNNING", "DONE", "FAILED", "INTERRUPTED")}
-    for r in queue.jobs(plan.id):
-        if sel is None or sel(r):
-            c[r["status"]] += 1
-    queue.close()
-    val = REPO_ROOT / "research" / "results" / plan.id / "validation.json"
-    errors = json.loads(val.read_text())["counts"]["error"] if val.is_file() else "NA"
-    total = sum(c.values())
-    state = ("COMPLETE" if c["DONE"] == total else
-             "FAILED JOBS" if c["FAILED"] else "INCOMPLETE (run again to resume)")
-    scope = "selected jobs" if sel else "all jobs"
-    print(f"=== {plan.id} ({scope}): {state} | done {c['DONE']}/{total}, failed {c['FAILED']}, "
-          f"interrupted {c['INTERRUPTED']}, pending {c['PENDING']} | validation errors {errors} | "
-          f"elapsed {(time.time() - t0) / 3600:.2f} h ===")
-    if local.export_dir:
+    c, post = out["counts"], out["post"] or {}
+    n = {s: c.get(s, 0) for s in ("DONE", "FAILED", "INTERRUPTED", "PENDING")}
+    errors = post.get("errors")
+    scope = "selected jobs" if args.prefetchers or args.workloads else "all jobs"
+    print(f"=== {plan.id} ({scope}): {out['state']} | done {n['DONE']}/{sum(c.values())}, failed {n['FAILED']}, "
+          f"interrupted {n['INTERRUPTED']}, pending {n['PENDING']} | validation errors "
+          f"{'NA' if errors is None else errors} | post {'failed: ' + post['failed'] if post.get('failed') else 'ok' if post else 'NA'}"
+          f" | publish {out['publish'] or 'off'} | elapsed {(time.time() - t0) / 3600:.2f} h ===")
+    if local.export_dir and post and not post["failed"]:
         print(f"results: {local.export_dir}/{plan.id}/report.html")
-    if rc == 3:
-        return 3
-    return 0 if state == "COMPLETE" else (1 if c["FAILED"] else 4)
+    return out["rc"]
 
 
 def cmd_report(args) -> int:
@@ -588,18 +719,30 @@ def cmd_clear(args) -> int:
     -> PENDING, partial outputs deleted, orphaned simulations terminated; DONE kept).
     --all-jobs: forget the experiment entirely (queue rows + raw outputs). Collected
     results (research/results/<exp>) and exports are never deleted here."""
-    import shutil as _sh
+    import contextlib
+    from lab.runner import RunnerBusy, experiment_lock
     local = load_local(args.local)
     queue = _queue(local)
     exps = queue.experiments() if args.experiment == "ALL" else [args.experiment]
     if args.experiment != "ALL" and queue.experiment(args.experiment) is None:
         print(f"error: unknown experiment {args.experiment!r}; known: {', '.join(queue.experiments()) or 'none'}")
         return 2
-    busy = [e for e in exps if queue.live_runner(e)]
-    if busy:
-        print(f"refused: runner still active for {', '.join(busy)} "
-              f"(stop it first: python3 lab.py stop --experiment {busy[0]} --now)")
-        return 3
+    with contextlib.ExitStack() as locks:
+        busy = []
+        for e in exps:
+            try:
+                locks.enter_context(experiment_lock(queue, e))
+            except RunnerBusy:
+                busy.append(e)
+        if busy:
+            print(f"refused: runner still active for {', '.join(busy)} "
+                  f"(stop it first: python3 lab.py stop --experiment {busy[0]} --now)")
+            return 3
+        return _clear_locked(args, local, queue, exps)
+
+
+def _clear_locked(args, local, queue, exps) -> int:
+    import shutil as _sh
     raw_root = (local.output_dir / "raw").resolve()
     freed = 0
 

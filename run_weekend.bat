@@ -42,13 +42,18 @@ set "RC=%ERRORLEVEL%"
 :report
 echo.
 echo ======================================================================
-if "%RC%"=="0"  echo  RESULT: COMPLETE - all jobs done, report generated.
+if "%RC%"=="0"  echo  RESULT: COMPLETE - all jobs done, data validated, report generated.
 if "%RC%"=="1"  echo  RESULT: FINISHED WITH FAILED JOBS - see log; "lab.py retry" to rerun.
 if "%RC%"=="2"  echo  RESULT: ABORTED - environment/config problem (doctor). See messages above.
 if "%RC%"=="3"  echo  RESULT: NOT STARTED - another PrefetchLab runner is active.
 if "%RC%"=="4"  echo  RESULT: INCOMPLETE - budget/stop reached. Run this file again to resume.
+if "%RC%"=="5"  echo  RESULT: VALIDATION OR POST-PROCESSING FAILED - simulations are kept, do not use the report. See log.
+if "%RC%"=="6"  echo  RESULT: PUBLISH FAILED OR BLOCKED - local results are kept. See log.
 if "%RC%"=="10" echo  RESULT: WSL NOT AVAILABLE.
 if "%RC%"=="11" echo  RESULT: REPOSITORY PATH NOT FOUND IN WSL: %REPO%
+set "UNKNOWN=1"
+for %%R in (0 1 2 3 4 5 6 10 11) do if "%RC%"=="%%R" set "UNKNOWN="
+if defined UNKNOWN echo  RESULT: FAILED - unexpected exit code. See log.
 echo  exit code %RC%   (log: %REPO%/.prefetchlab/logs/, copy in export_dir\logs)
 echo ======================================================================
 pause

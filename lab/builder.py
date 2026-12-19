@@ -43,10 +43,11 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
-def source_fingerprint(repo_root: Path = REPO_ROOT) -> str:
+def source_fingerprint(repo_root: Path = REPO_ROOT, include=None) -> str:
     """Hash of relative paths + contents of all build-relevant files.
 
-    Content-based, so uncommitted and untracked edits are covered.
+    Content-based, so uncommitted and untracked edits are covered. `include(rel_path)`
+    optionally restricts the hash to a subset of files.
     """
     files = []
     for d in FINGERPRINT_DIRS:
@@ -60,6 +61,8 @@ def source_fingerprint(repo_root: Path = REPO_ROOT) -> str:
                 continue
             files.append(p)
     files += [repo_root / f for f in FINGERPRINT_FILES if (repo_root / f).is_file()]
+    if include is not None:
+        files = [p for p in files if include(p.relative_to(repo_root))]
     h = hashlib.sha256()
     for p in sorted(files, key=lambda x: x.relative_to(repo_root).as_posix()):
         h.update(p.relative_to(repo_root).as_posix().encode())
@@ -67,6 +70,36 @@ def source_fingerprint(repo_root: Path = REPO_ROOT) -> str:
         h.update(sha256_file(p).encode())
         h.update(b"\n")
     return h.hexdigest()
+
+
+def common_source_fingerprint(cfg: dict, repo_root: Path = REPO_ROOT) -> str:
+    """Source fingerprint without the prefetcher under study: prefetcher/<module>/ counts
+    only for modules used by other cache levels ("no" is ChampSim's default there)."""
+    shared = {"no"}
+
+    def walk(node):
+        if isinstance(node, dict):
+            for k, v in node.items():
+                if k == "prefetcher":
+                    shared.update(v if isinstance(v, list) else [v])
+                else:
+                    walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+
+    walk({k: v for k, v in cfg.items() if k != "L2C"})
+    return source_fingerprint(repo_root, lambda rel: rel.parts[0] != "prefetcher" or len(rel.parts) == 2
+                              or rel.parts[1] in shared)
+
+
+def architecture_hash(cfg: dict) -> str:
+    """Hash of a build config without the two fields that vary per prefetcher variant."""
+    cfg = copy.deepcopy(cfg)
+    cfg.pop("executable_name", None)
+    if isinstance(cfg.get("L2C"), dict):
+        cfg["L2C"].pop("prefetcher", None)
+    return hashlib.sha256(config_bytes(cfg)).hexdigest()
 
 
 def compiler_info() -> str:
@@ -202,6 +235,7 @@ class Builder:
         (work / "config.json").write_bytes(config_bytes(spec.config))
         log_path = work / "build.log"
         configure, make = self.commands(spec, work)
+        common_fp = common_source_fingerprint(spec.config, self.repo_root)
 
         # The root Makefile's bare `include _configuration.mk` searches cwd before
         # `-I`, so a root-level copy from a manual build would hijack this build.
@@ -254,6 +288,7 @@ class Builder:
             "executable_sha256": sha256_file(final_exe),
             "config_sha256": spec.config_hash,
             "source_fingerprint": spec.source_fp,
+            "common_source_fingerprint": common_fp,
             "git": git_info(self.repo_root),
             "compiler": spec.compiler,
             "build_env": spec.build_env,

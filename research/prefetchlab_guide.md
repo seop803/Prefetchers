@@ -40,7 +40,8 @@ Same pipeline from WSL:
 ```bash
 python3 lab.py weekend --plan experiments/EXP-001.yaml --workers 2 --budget 36h
 ```
-Exit codes: 0 complete, 1 failed jobs, 2 doctor/config, 3 runner active, 4 incomplete.
+Exit codes: 0 complete, 1 failed jobs, 2 doctor/config, 3 runner active, 4 incomplete,
+5 validation/post-processing failed, 6 publish failed or blocked.
 Partial: `--prefetchers bop,spp --workloads 429.mcf-217B` (baseline `no` added).
 Other lengths: `--warmup 10M --simulation 50M` (separate experiment `<ID>-w10M-s50M`).
 
