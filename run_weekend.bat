@@ -6,7 +6,8 @@ rem  Runs inside WSL: doctor -> run/resume -> collect+validate -> report
 rem                   -> export -> (opt-in) publish -> final status.
 rem  Usage: run_weekend.bat [plan] [budget] [workers]
 rem    e.g. run_weekend.bat experiments/pilot.yaml 8h 2
-rem  This script does not change any Windows power settings.
+rem  Blocks idle sleep while running (tools\keep_awake.pyw, needs Windows Python);
+rem  no Windows power settings are changed.
 rem  See research/weekend_runs.md (sleep/hibernate caveats).
 rem ======================================================================
 
@@ -26,7 +27,7 @@ echo [PrefetchLab] distro=%WSL_DISTRO%  repo=%REPO%
 echo [PrefetchLab] plan=%PLAN%  budget=%BUDGET%  workers=%WORKERS%
 echo [PrefetchLab] Keep this window open. Ctrl+C once: finish running jobs, then stop.
 echo [PrefetchLab] Ctrl+C twice: stop now (interrupted jobs rerun on next start).
-echo [PrefetchLab] Windows sleep/hibernate pauses WSL and the simulations.
+echo [PrefetchLab] Manual sleep, closing the lid or battery power can still pause the run.
 echo.
 
 where wsl.exe >nul 2>&1
@@ -36,8 +37,20 @@ if errorlevel 1 (
   goto :report
 )
 
+rem The helper exits when AWAKE_FLAG is deleted or this window is closed.
+set "AWAKE=\\wsl.localhost\%WSL_DISTRO%%REPO:/=\%\tools\keep_awake.pyw"
+set "AWAKE_FLAG=%TEMP%\prefetchlab-awake-%RANDOM%%RANDOM%.flag"
+where pythonw.exe >nul 2>&1
+if errorlevel 1 (
+  echo [WARNING] pythonw.exe not found: idle sleep is NOT blocked.
+) else (
+  echo running>"%AWAKE_FLAG%"
+  start "" /b pythonw.exe "%AWAKE%" --while-file "%AWAKE_FLAG%"
+)
+
 wsl.exe -d %WSL_DISTRO% --exec bash -lc "cd '%REPO%' || exit 11; mkdir -p .prefetchlab/logs; LOG=.prefetchlab/logs/weekend-$(date +%%Y%%m%%d-%%H%%M%%S).log; echo '[PrefetchLab] log:' %REPO%/$LOG; set -o pipefail; python3 -u lab.py weekend --plan '%PLAN%' --budget '%BUDGET%' --workers '%WORKERS%' 2>&1 | tee $LOG; rc=$?; python3 lab.py archive-log --file $LOG; exit $rc"
 set "RC=%ERRORLEVEL%"
+if exist "%AWAKE_FLAG%" del "%AWAKE_FLAG%"
 
 :report
 echo.

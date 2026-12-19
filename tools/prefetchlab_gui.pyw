@@ -9,6 +9,7 @@ import os
 import queue
 import re
 import subprocess
+import sys
 import threading
 import time
 import tkinter as tk
@@ -81,6 +82,17 @@ def run_script(args, log: str) -> str:
     return ("mkdir -p .prefetchlab/logs; python3 -u lab.py weekend " + " ".join(sh_quote(a) for a in args)
             + f" > {log} 2>&1; rc=$?; echo '[exit] code '$rc >> {log}; "
             f"python3 lab.py archive-log --file {log} >> {log} 2>&1; exit $rc")
+
+
+def keep_awake(pid: int) -> bool:
+    """Block idle sleep until process `pid` exits. Separate process: it outlives this window."""
+    try:
+        subprocess.Popen([sys.executable, str(UNC_REPO / "tools" / "keep_awake.pyw"), "--pid", str(pid)],
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         creationflags=DETACHED | NO_WINDOW)
+        return True
+    except OSError:
+        return False
 
 
 def line_tag(line: str):
@@ -661,6 +673,7 @@ class App(tk.Tk):
         except OSError as e:
             messagebox.showerror("PrefetchLab", f"Failed to start WSL:\n{e}")
             return
+        awake = keep_awake(proc.pid)
         self.proc, self.result = (exp, proc), None
         if exp not in self.exp_cb["values"]:
             self.exp_cb["values"] = list(self.exp_cb["values"]) + [exp]
@@ -669,6 +682,8 @@ class App(tk.Tk):
         self.log_name.configure(text=log.rsplit("/", 1)[-1])
         self._clear_log()
         self._log(f"started {exp}: {desc.splitlines()[0]}", "gui")
+        self._log("idle sleep is blocked while this run is active (keep the PC plugged in)" if awake
+                  else "WARNING: could not block idle sleep; Windows may suspend this run", "gui")
         self.after(3000, self._poll)
 
     def _stop(self, now: bool):

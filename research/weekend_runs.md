@@ -66,14 +66,16 @@ Logs: `.prefetchlab/logs/weekend-<timestamp>.log` in WSL, copied to
 
 ## Sleep, hibernate and restarts (read before a long run)
 
-The launcher does **not** change Windows power settings. Check these manually:
+The GUI and `run_weekend.bat` block **idle sleep** while a run is active
+(`tools/keep_awake.pyw`); the request ends with the run. Locking (Win+L) and display-off are
+fine. Windows power settings are **not** changed. Check these manually:
 
 - Sleep/hibernate suspends the WSL VM and every simulation. Nothing is lost, but no
   progress is made, and the time budget may expire right after wake-up (the deadline
   is measured inside WSL and wall time spent asleep can count toward it).
-- To run unattended, set "Sleep: Never" (when plugged in) yourself for the weekend, or
-  use a keep-awake tool, and restore your settings afterwards. Laptops: check the
-  lid-close action.
+- Keep the PC plugged in (on battery, Modern Standby may ignore the request) and the lid
+  open. Manual sleep/hibernate is not blocked. If a launcher prints a WARNING that idle
+  sleep is not blocked, set "Sleep: Never" (when plugged in) yourself for the run.
 - Windows Update may restart the PC. After a restart, double-click the launcher again;
   completed jobs are kept and interrupted ones rerun.
 - `wsl --shutdown` or closing the WSL distribution stops all jobs (recoverable as above).

@@ -69,6 +69,9 @@ Launcher + Git (P5)
   workers]; uses `wsl.exe --exec bash -lc` (plain `wsl cmd` expands $VARS in an outer
   shell). Log `.prefetchlab/logs/weekend-<ts>.log` (tee) copied to `<export_dir>/logs/`.
   No power-setting changes; sleep caveats in research/weekend_runs.md.
+- Idle sleep (2026-12-19): EXP-001 stalled ~14 min in when Windows idle-slept (Modern
+  Standby). GUI and BAT now start `tools/keep_awake.pyw` (SetThreadExecutionState), which
+  ends with the run. lab.py / lab/ unchanged.
 - git_manager: settings from plan `git.auto_commit/auto_push` + lab.local.yaml `git:
   {remote, branch (default prefetchlab-results), max_file_mb 5}`. Push needs explicit
   remote (never default to origin = upstream ChampSim; user fork is remote `fork`).
