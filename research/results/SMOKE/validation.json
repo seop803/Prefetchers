@@ -1,0 +1,14 @@
+{
+  "experiment": "SMOKE",
+  "generated": "2026-12-18T22:36:41+09:00",
+  "complete": true,
+  "jobs": 4,
+  "included": 4,
+  "counts": {
+    "error": 0,
+    "warning": 0,
+    "info": 0,
+    "incomplete": 0
+  },
+  "issues": []
+}
