@@ -23,13 +23,24 @@ All original copyright and license headers have been retained.
 
 ## New files (not derived from ChampSim)
 
-- `prefetcher/bop/bop.cc`, `prefetcher/bop/bop.h` — an original implementation
-  of the Best-Offset Prefetcher (Michaud, HPCA 2016), written for this
-  project and plugged into ChampSim's `champsim::modules::prefetcher`
+- `prefetcher/bop/bop.cc`, `prefetcher/bop/bop.h` — a BOP-inspired L2
+  prefetcher (see `research/bop_behavioral_contract.md` for exactly which
+  behaviors are and aren't verified against Michaud, HPCA 2016), written for
+  this project and plugged into ChampSim's `champsim::modules::prefetcher`
   interface. Design parameters are documented in
-  `research/bop_design_spec.txt`.
-- `research/` — paper reviews, workload-selection rationale, and experiment
-  results produced for this project (see `research/README.md`).
+  `research/bop_design_spec.txt`. Its learning/state-machine logic lives in
+  `inc/bop_core.h`, which has no ChampSim dependency and is unit-tested in
+  `test/cpp/src/900-bop-core.cc`.
+- `prefetcher/bop_recovery/` — a second, distinct L2 prefetcher module
+  sharing `bop`'s core but adding a bounded fix for `bop`'s OFF-state
+  learning staleness (see `research/bop_behavioral_contract.md`). Not used
+  for any of this project's existing or baseline results.
+- `inc/bop_telemetry.h` — optional, opt-in (`CHAMPSIM_BOP_TELEMETRY` env var)
+  phase-summary logging for `bop`/`bop_recovery`; a no-op, and not called at
+  all, unless that variable is set.
+- `research/` — paper reviews, workload-selection rationale, experiment
+  results, and the reproducibility/behavioral-contract automation produced
+  for this project (see `research/README.md`).
 
 ## Why these changes were made
 

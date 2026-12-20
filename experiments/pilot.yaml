@@ -1,0 +1,38 @@
+experiment:
+  id: PILOT
+  name: pilot
+  description: Short pilot across all prefetchers (18 jobs)
+
+simulation:
+  warmup: 10000000
+  simulation: 30000000
+  cores: 1
+
+# Always quote prefetcher names: bare no is a YAML boolean.
+prefetchers:
+  - "no"
+  - "next_line"
+  - "stride"
+  - "ampm"
+  - "spp"
+  - "bop"
+
+workloads:
+  - "429.mcf-217B"
+  - "462.libquantum-1343B"
+  - "471.omnetpp-188B"
+
+execution:
+  workers: 2
+  retry: 1
+  resume: true
+  budget_hours: 8
+
+report:
+  markdown: true
+  html: true
+  plots: true
+
+git:
+  auto_commit: false
+  auto_push: false

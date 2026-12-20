@@ -1,0 +1,260 @@
+{
+  "generator": "prefetchlab",
+  "experiment": "PILOT",
+  "plan_path": "experiments/pilot.yaml",
+  "plan": {
+    "experiment": {
+      "id": "PILOT",
+      "name": "pilot",
+      "description": "Short pilot across all prefetchers (18 jobs)"
+    },
+    "simulation": {
+      "warmup": 10000000,
+      "simulation": 30000000,
+      "cores": 1
+    },
+    "prefetchers": [
+      "no",
+      "next_line",
+      "stride",
+      "ampm",
+      "spp",
+      "bop"
+    ],
+    "workloads": [
+      "429.mcf-217B",
+      "462.libquantum-1343B",
+      "471.omnetpp-188B"
+    ],
+    "execution": {
+      "workers": 2,
+      "retry": 1,
+      "resume": true,
+      "budget_hours": 8
+    },
+    "report": {
+      "markdown": true,
+      "html": true,
+      "plots": true
+    },
+    "git": {
+      "auto_commit": false,
+      "auto_push": false
+    }
+  },
+  "generated": "2026-12-18T23:04:14+09:00",
+  "complete": false,
+  "jobs_total": 18,
+  "jobs_done": 1,
+  "jobs_included": 0,
+  "excluded": [
+    {
+      "job_id": "no__429.mcf-217B",
+      "status": "PENDING",
+      "errors": 0
+    },
+    {
+      "job_id": "next_line__429.mcf-217B",
+      "status": "PENDING",
+      "errors": 0
+    },
+    {
+      "job_id": "stride__429.mcf-217B",
+      "status": "PENDING",
+      "errors": 0
+    },
+    {
+      "job_id": "ampm__429.mcf-217B",
+      "status": "PENDING",
+      "errors": 0
+    },
+    {
+      "job_id": "spp__429.mcf-217B",
+      "status": "PENDING",
+      "errors": 0
+    },
+    {
+      "job_id": "bop__429.mcf-217B",
+      "status": "PENDING",
+      "errors": 0
+    },
+    {
+      "job_id": "no__462.libquantum-1343B",
+      "status": "INTERRUPTED",
+      "errors": 0
+    },
+    {
+      "job_id": "next_line__462.libquantum-1343B",
+      "status": "DONE",
+      "errors": 0
+    },
+    {
+      "job_id": "stride__462.libquantum-1343B",
+      "status": "PENDING",
+      "errors": 0
+    },
+    {
+      "job_id": "ampm__462.libquantum-1343B",
+      "status": "PENDING",
+      "errors": 0
+    },
+    {
+      "job_id": "spp__462.libquantum-1343B",
+      "status": "PENDING",
+      "errors": 0
+    },
+    {
+      "job_id": "bop__462.libquantum-1343B",
+      "status": "PENDING",
+      "errors": 0
+    },
+    {
+      "job_id": "no__471.omnetpp-188B",
+      "status": "PENDING",
+      "errors": 0
+    },
+    {
+      "job_id": "next_line__471.omnetpp-188B",
+      "status": "PENDING",
+      "errors": 0
+    },
+    {
+      "job_id": "stride__471.omnetpp-188B",
+      "status": "PENDING",
+      "errors": 0
+    },
+    {
+      "job_id": "ampm__471.omnetpp-188B",
+      "status": "PENDING",
+      "errors": 0
+    },
+    {
+      "job_id": "spp__471.omnetpp-188B",
+      "status": "PENDING",
+      "errors": 0
+    },
+    {
+      "job_id": "bop__471.omnetpp-188B",
+      "status": "PENDING",
+      "errors": 0
+    }
+  ],
+  "git": {
+    "commit": "f257902a204d89faf8792ea343f6b22c4b35a62a",
+    "dirty": true
+  },
+  "builds": {
+    "no": {
+      "build_hash": "db62c0444cbb8c66",
+      "module": "no",
+      "source_fingerprint": "35472fc89b35a38ac774eb47b4ad20f6d9c5894ef7c83067d449be00c5dab36b",
+      "config_sha256": "eb0e507685caefc07a5d99ed3306698446cb4672a609c5cd4a7ca1f641fb6677",
+      "executable_sha256": "4624d03bdd73d3ad71e49834ccd50f3e1e62f63e7849f80ddaadee839f8bcf3f",
+      "git": {
+        "commit": "f257902a204d89faf8792ea343f6b22c4b35a62a",
+        "dirty": true
+      },
+      "compiler": "g++ (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0",
+      "timestamp": "2026-12-18T22:07:33+09:00"
+    },
+    "next_line": {
+      "build_hash": "235f49e1881b368f",
+      "module": "next_line",
+      "source_fingerprint": "35472fc89b35a38ac774eb47b4ad20f6d9c5894ef7c83067d449be00c5dab36b",
+      "config_sha256": "3f2dcd948f2819b33d98efe185423c1e76ed8f78993071058fa9a9dc19a8a915",
+      "executable_sha256": "3cf4a0e89a812b9f7e558a5c558509275d40fbd00234c24806f5ea51ba4eb6d7",
+      "git": {
+        "commit": "f257902a204d89faf8792ea343f6b22c4b35a62a",
+        "dirty": true
+      },
+      "compiler": "g++ (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0",
+      "timestamp": "2026-12-18T22:41:01+09:00"
+    },
+    "stride": {
+      "build_hash": "fd2d19b5f614396d",
+      "module": "ip_stride",
+      "source_fingerprint": "35472fc89b35a38ac774eb47b4ad20f6d9c5894ef7c83067d449be00c5dab36b",
+      "config_sha256": "d323c25e60a7c6431dd9a1e833ed44fd2c32f10c873d3611a376a2d2c6c3713e",
+      "executable_sha256": "f63bda176aead31206ea2d01383d4d7deabc27c26e65f4f30fee343e6c3bae1e",
+      "git": {
+        "commit": "f257902a204d89faf8792ea343f6b22c4b35a62a",
+        "dirty": true
+      },
+      "compiler": "g++ (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0",
+      "timestamp": "2026-12-18T22:41:20+09:00"
+    },
+    "ampm": {
+      "build_hash": "a34e062f6868ae4e",
+      "module": "va_ampm_lite",
+      "source_fingerprint": "35472fc89b35a38ac774eb47b4ad20f6d9c5894ef7c83067d449be00c5dab36b",
+      "config_sha256": "94ab89ea9487c81da8be3351c76b40cfa21ceee9d1e0e0eb0675832b3b06475d",
+      "executable_sha256": "afad326acaba6bad0793785a7b7a44d4004e27064242ed2e0bf5990bcde5a72e",
+      "git": {
+        "commit": "f257902a204d89faf8792ea343f6b22c4b35a62a",
+        "dirty": true
+      },
+      "compiler": "g++ (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0",
+      "timestamp": "2026-12-18T22:41:41+09:00"
+    },
+    "spp": {
+      "build_hash": "efdecd8dec7dddbb",
+      "module": "spp_dev",
+      "source_fingerprint": "35472fc89b35a38ac774eb47b4ad20f6d9c5894ef7c83067d449be00c5dab36b",
+      "config_sha256": "51d8852c364877bc8e67e372434c5d7150d5fde62fcdcad29f9ff15c695f0ac1",
+      "executable_sha256": "878c9639f28a2410582fc053f84ee7d51f8b37b1fea7d4bc22ea64d46db48c77",
+      "git": {
+        "commit": "f257902a204d89faf8792ea343f6b22c4b35a62a",
+        "dirty": true
+      },
+      "compiler": "g++ (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0",
+      "timestamp": "2026-12-18T22:42:02+09:00"
+    },
+    "bop": {
+      "build_hash": "00559ced7d16ace9",
+      "module": "bop",
+      "source_fingerprint": "35472fc89b35a38ac774eb47b4ad20f6d9c5894ef7c83067d449be00c5dab36b",
+      "config_sha256": "e4753847562d6a419c7ef831628d0d8f128ee2c9b26b568450b5cb73c6f5b5f5",
+      "executable_sha256": "e9fee8170873957a3fd36dc0fa7416f6e07d799df6e5b58d947344e9fdd67d07",
+      "git": {
+        "commit": "f257902a204d89faf8792ea343f6b22c4b35a62a",
+        "dirty": true
+      },
+      "compiler": "g++ (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0",
+      "timestamp": "2026-12-18T20:55:39+09:00"
+    }
+  },
+  "traces": {
+    "429.mcf-217B": {
+      "path": "/home/ankoon/champsim_traces/429.mcf-217B.champsimtrace.xz",
+      "fingerprint": "220147452:cd0c300fa458694cc140e93b"
+    },
+    "462.libquantum-1343B": {
+      "path": "/home/ankoon/champsim_traces/462.libquantum-1343B.champsimtrace.xz",
+      "fingerprint": "252041196:844f45746175c22a964a7423"
+    },
+    "471.omnetpp-188B": {
+      "path": "/home/ankoon/champsim_traces/471.omnetpp-188B.champsimtrace.xz",
+      "fingerprint": "1049174484:0770e84e8916e0b5fe281892"
+    }
+  },
+  "raw_dirs": {
+    "no__462.libquantum-1343B": "/home/ankoon/project/ChampSim/.prefetchlab/raw/PILOT/no__462.libquantum-1343B__3f3ce814",
+    "next_line__462.libquantum-1343B": "/home/ankoon/project/ChampSim/.prefetchlab/raw/PILOT/next_line__462.libquantum-1343B__c67df2df"
+  },
+  "metric_definitions": {
+    "ipc": "instructions / cycles (ROI, actual retired instructions)",
+    "<level>_mpki": "demand_miss * 1000 / instructions; demand_miss = LOAD miss + RFO miss",
+    "speedup": "ipc / ipc of matching no-prefetch job",
+    "accuracy": "l2c_pf_useful / l2c_pf_issued",
+    "timeliness": "(l2c_pf_useful - l2c_pf_late) / l2c_pf_useful",
+    "<level>_coverage": "(baseline_demand_miss - demand_miss) / baseline_demand_miss; may be negative",
+    "dram_reads / dram_writes": "RQ / WQ row-buffer hits + misses",
+    "baseline match": "prefetcher 'no', same experiment, workload, trace fingerprint, warmup, simulation, params"
+  },
+  "na_marker": "NA",
+  "files": [
+    "summary.csv",
+    "validation.json",
+    "manifest.json"
+  ]
+}

@@ -1,0 +1,110 @@
+{
+  "generator": "prefetchlab",
+  "experiment": "SMOKE",
+  "plan_path": "experiments/smoke.yaml",
+  "plan": {
+    "experiment": {
+      "id": "SMOKE",
+      "name": "smoke",
+      "description": "Pipeline sanity check (4 jobs)"
+    },
+    "simulation": {
+      "warmup": 1000000,
+      "simulation": 5000000,
+      "cores": 1
+    },
+    "prefetchers": [
+      "no",
+      "bop"
+    ],
+    "workloads": [
+      "410.bwaves-945B",
+      "429.mcf-217B"
+    ],
+    "execution": {
+      "workers": 2,
+      "retry": 1,
+      "resume": true,
+      "budget_hours": 1
+    },
+    "report": {
+      "markdown": true,
+      "html": true,
+      "plots": true
+    },
+    "git": {
+      "auto_commit": false,
+      "auto_push": false
+    }
+  },
+  "generated": "2026-12-18T22:36:41+09:00",
+  "complete": true,
+  "jobs_total": 4,
+  "jobs_done": 4,
+  "jobs_included": 4,
+  "excluded": [],
+  "git": {
+    "commit": "f257902a204d89faf8792ea343f6b22c4b35a62a",
+    "dirty": true
+  },
+  "builds": {
+    "no": {
+      "build_hash": "db62c0444cbb8c66",
+      "module": "no",
+      "source_fingerprint": "35472fc89b35a38ac774eb47b4ad20f6d9c5894ef7c83067d449be00c5dab36b",
+      "config_sha256": "eb0e507685caefc07a5d99ed3306698446cb4672a609c5cd4a7ca1f641fb6677",
+      "executable_sha256": "4624d03bdd73d3ad71e49834ccd50f3e1e62f63e7849f80ddaadee839f8bcf3f",
+      "git": {
+        "commit": "f257902a204d89faf8792ea343f6b22c4b35a62a",
+        "dirty": true
+      },
+      "compiler": "g++ (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0",
+      "timestamp": "2026-12-18T22:07:33+09:00"
+    },
+    "bop": {
+      "build_hash": "00559ced7d16ace9",
+      "module": "bop",
+      "source_fingerprint": "35472fc89b35a38ac774eb47b4ad20f6d9c5894ef7c83067d449be00c5dab36b",
+      "config_sha256": "e4753847562d6a419c7ef831628d0d8f128ee2c9b26b568450b5cb73c6f5b5f5",
+      "executable_sha256": "e9fee8170873957a3fd36dc0fa7416f6e07d799df6e5b58d947344e9fdd67d07",
+      "git": {
+        "commit": "f257902a204d89faf8792ea343f6b22c4b35a62a",
+        "dirty": true
+      },
+      "compiler": "g++ (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0",
+      "timestamp": "2026-12-18T20:55:39+09:00"
+    }
+  },
+  "traces": {
+    "410.bwaves-945B": {
+      "path": "/home/ankoon/champsim_traces/410.bwaves-945B.champsimtrace.xz",
+      "fingerprint": "51500100:c76181701ddffd7f52e5ddd3"
+    },
+    "429.mcf-217B": {
+      "path": "/home/ankoon/champsim_traces/429.mcf-217B.champsimtrace.xz",
+      "fingerprint": "220147452:cd0c300fa458694cc140e93b"
+    }
+  },
+  "raw_dirs": {
+    "no__410.bwaves-945B": "/home/ankoon/project/ChampSim/.prefetchlab/raw/SMOKE/no__410.bwaves-945B__3d94aa8e",
+    "bop__410.bwaves-945B": "/home/ankoon/project/ChampSim/.prefetchlab/raw/SMOKE/bop__410.bwaves-945B__349bd138",
+    "no__429.mcf-217B": "/home/ankoon/project/ChampSim/.prefetchlab/raw/SMOKE/no__429.mcf-217B__e75a6854",
+    "bop__429.mcf-217B": "/home/ankoon/project/ChampSim/.prefetchlab/raw/SMOKE/bop__429.mcf-217B__d7c3db3b"
+  },
+  "metric_definitions": {
+    "ipc": "instructions / cycles (ROI, actual retired instructions)",
+    "<level>_mpki": "demand_miss * 1000 / instructions; demand_miss = LOAD miss + RFO miss",
+    "speedup": "ipc / ipc of matching no-prefetch job",
+    "accuracy": "l2c_pf_useful / l2c_pf_issued",
+    "timeliness": "(l2c_pf_useful - l2c_pf_late) / l2c_pf_useful",
+    "<level>_coverage": "(baseline_demand_miss - demand_miss) / baseline_demand_miss; may be negative",
+    "dram_reads / dram_writes": "RQ / WQ row-buffer hits + misses",
+    "baseline match": "prefetcher 'no', same experiment, workload, trace fingerprint, warmup, simulation, params"
+  },
+  "na_marker": "NA",
+  "files": [
+    "summary.csv",
+    "validation.json",
+    "manifest.json"
+  ]
+}

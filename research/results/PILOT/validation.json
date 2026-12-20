@@ -1,0 +1,123 @@
+{
+  "experiment": "PILOT",
+  "generated": "2026-12-18T23:04:14+09:00",
+  "complete": false,
+  "jobs": 18,
+  "included": 0,
+  "counts": {
+    "error": 0,
+    "warning": 1,
+    "info": 0,
+    "incomplete": 17
+  },
+  "issues": [
+    {
+      "job_id": "no__429.mcf-217B",
+      "level": "incomplete",
+      "code": "NOT_DONE",
+      "message": "job status PENDING; excluded"
+    },
+    {
+      "job_id": "next_line__429.mcf-217B",
+      "level": "incomplete",
+      "code": "NOT_DONE",
+      "message": "job status PENDING; excluded"
+    },
+    {
+      "job_id": "stride__429.mcf-217B",
+      "level": "incomplete",
+      "code": "NOT_DONE",
+      "message": "job status PENDING; excluded"
+    },
+    {
+      "job_id": "ampm__429.mcf-217B",
+      "level": "incomplete",
+      "code": "NOT_DONE",
+      "message": "job status PENDING; excluded"
+    },
+    {
+      "job_id": "spp__429.mcf-217B",
+      "level": "incomplete",
+      "code": "NOT_DONE",
+      "message": "job status PENDING; excluded"
+    },
+    {
+      "job_id": "bop__429.mcf-217B",
+      "level": "incomplete",
+      "code": "NOT_DONE",
+      "message": "job status PENDING; excluded"
+    },
+    {
+      "job_id": "no__462.libquantum-1343B",
+      "level": "incomplete",
+      "code": "NOT_DONE",
+      "message": "job status INTERRUPTED; excluded"
+    },
+    {
+      "job_id": "stride__462.libquantum-1343B",
+      "level": "incomplete",
+      "code": "NOT_DONE",
+      "message": "job status PENDING; excluded"
+    },
+    {
+      "job_id": "ampm__462.libquantum-1343B",
+      "level": "incomplete",
+      "code": "NOT_DONE",
+      "message": "job status PENDING; excluded"
+    },
+    {
+      "job_id": "spp__462.libquantum-1343B",
+      "level": "incomplete",
+      "code": "NOT_DONE",
+      "message": "job status PENDING; excluded"
+    },
+    {
+      "job_id": "bop__462.libquantum-1343B",
+      "level": "incomplete",
+      "code": "NOT_DONE",
+      "message": "job status PENDING; excluded"
+    },
+    {
+      "job_id": "no__471.omnetpp-188B",
+      "level": "incomplete",
+      "code": "NOT_DONE",
+      "message": "job status PENDING; excluded"
+    },
+    {
+      "job_id": "next_line__471.omnetpp-188B",
+      "level": "incomplete",
+      "code": "NOT_DONE",
+      "message": "job status PENDING; excluded"
+    },
+    {
+      "job_id": "stride__471.omnetpp-188B",
+      "level": "incomplete",
+      "code": "NOT_DONE",
+      "message": "job status PENDING; excluded"
+    },
+    {
+      "job_id": "ampm__471.omnetpp-188B",
+      "level": "incomplete",
+      "code": "NOT_DONE",
+      "message": "job status PENDING; excluded"
+    },
+    {
+      "job_id": "spp__471.omnetpp-188B",
+      "level": "incomplete",
+      "code": "NOT_DONE",
+      "message": "job status PENDING; excluded"
+    },
+    {
+      "job_id": "bop__471.omnetpp-188B",
+      "level": "incomplete",
+      "code": "NOT_DONE",
+      "message": "job status PENDING; excluded"
+    },
+    {
+      "job_id": "next_line__462.libquantum-1343B",
+      "level": "warning",
+      "code": "BASELINE_INVALID",
+      "message": "baseline no__462.libquantum-1343B not DONE or has errors; speedup/coverage NA"
+    }
+  ]
+}

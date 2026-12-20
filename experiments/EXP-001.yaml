@@ -1,0 +1,49 @@
+experiment:
+  id: EXP-001
+  name: baseline_timeliness
+  description: Baseline comparison with timeliness (36 jobs)
+
+simulation:
+  warmup: 50000000
+  simulation: 200000000
+  cores: 1
+
+# Always quote prefetcher names: bare no is a YAML boolean.
+prefetchers:
+  - "no"
+  - "next_line"
+  - "stride"
+  - "ampm"
+  - "spp"
+  - "bop"
+
+workloads:
+  - "410.bwaves-945B"
+  - "429.mcf-217B"
+  - "433.milc-127B"
+  - "462.libquantum-1343B"
+  - "470.lbm-1274B"
+  - "471.omnetpp-188B"
+
+execution:
+  workers: 2
+  retry: 1
+  resume: true
+  budget_hours: 36
+
+# Strict rules: missing counters and unusable baselines are validation errors.
+validation:
+  required_metrics:
+    - pf_issued
+    - pf_useful
+    - pf_late
+  require_baseline: true
+
+report:
+  markdown: true
+  html: true
+  plots: true
+
+git:
+  auto_commit: false
+  auto_push: false
