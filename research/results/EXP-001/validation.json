@@ -1,0 +1,52 @@
+{
+  "experiment": "EXP-001",
+  "run_id": "7357634ea1aa490eaf25b7b9ce15b326",
+  "generated": "2026-12-20T18:55:02+09:00",
+  "complete": true,
+  "jobs": 36,
+  "included": 36,
+  "counts": {
+    "error": 0,
+    "warning": 0,
+    "info": 6,
+    "incomplete": 0
+  },
+  "issues": [
+    {
+      "job_id": "stride__429.mcf-217B",
+      "level": "info",
+      "code": "NEGATIVE_COVERAGE",
+      "message": "l1d demand misses increased vs baseline (coverage -0.0994)"
+    },
+    {
+      "job_id": "ampm__429.mcf-217B",
+      "level": "info",
+      "code": "NEGATIVE_COVERAGE",
+      "message": "l1d demand misses increased vs baseline (coverage -0.0030)"
+    },
+    {
+      "job_id": "spp__429.mcf-217B",
+      "level": "info",
+      "code": "NEGATIVE_COVERAGE",
+      "message": "l1d demand misses increased vs baseline (coverage -0.0042)"
+    },
+    {
+      "job_id": "next_line__470.lbm-1274B",
+      "level": "info",
+      "code": "NEGATIVE_COVERAGE",
+      "message": "l1d demand misses increased vs baseline (coverage -0.0217)"
+    },
+    {
+      "job_id": "stride__470.lbm-1274B",
+      "level": "info",
+      "code": "NEGATIVE_COVERAGE",
+      "message": "l1d demand misses increased vs baseline (coverage -0.0526)"
+    },
+    {
+      "job_id": "stride__471.omnetpp-188B",
+      "level": "info",
+      "code": "NEGATIVE_COVERAGE",
+      "message": "l1d demand misses increased vs baseline (coverage -0.0000)"
+    }
+  ]
+}

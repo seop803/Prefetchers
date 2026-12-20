@@ -185,6 +185,10 @@ Code review fixes (2026-12-19; tests/prefetchlab/test_pipeline_status.py)
 ## Remaining phases (do not start without request)
 - Resource tuning (workers vs. memory) not done.
 
+## Results
+- EXP-001 complete (2026-12-20): 36/36 jobs, 0 errors, 0 warnings. Geomean speedup: spp 1.627,
+  ampm 1.469, bop 1.294, stride 1.284, next_line 1.126. See `research/results/EXP-001/report.md`.
+- WSL cannot reach GitHub: commit in WSL, push with Windows git over the UNC path.
+
 ## Next task
-Run pilot (`run_weekend.bat experiments\pilot.yaml 8h 2`) for the first
-multi-prefetcher report; watch it once in the GUI.
+Review the EXP-001 report and choose the next experiment.
